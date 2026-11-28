@@ -39,7 +39,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from photo_to_papercraft import photo_to_papercraft
+from photo_to_papercraft import extract_full_photo_papercraft_layers, photo_to_papercraft
 
 VOLLARE_ROOT = Path(os.environ.get("VOLLARE_ROOT", r"L:\vollare-studio"))
 
@@ -770,6 +770,144 @@ def render_tinta_e_pino(
     enc.wait()
     if tmp_head.exists():
         tmp_head.unlink()
+    _mux_audio_or_groove(tmp_vid, output_mp4, audio_path, duration)
+    return output_mp4
+
+
+# ============================================================================
+# 5. MODO FOTO REAL INTEIRA EM CAMADAS PAPERCRAFT 2.5D (SEM TROCAR O CORPO!)
+# ============================================================================
+def render_foto_real_papercraft(
+    *,
+    photo_path: Path,
+    output_mp4: Path,
+    audio_path: Path | None,
+    duration: float,
+    title: str,
+    lyrics: list[str],
+    breakdown_path: Path | None = None,
+) -> Path:
+    """
+    Transforma a IMAGEM REAL INTEIRA (pessoa(s) com a própria roupa + cenário real da foto)
+    em um Diorama Papercraft 2.5D animado em 12fps (em 2):
+      - Camada de fundo da foto estilizada em papel Canson com paralaxe;
+      - Pessoa(s) inteira(s) recortada(s) via RVM Neural com borda Canson `#faf4e8` e sombra física;
+      - Lip-Sync fonético desenhado sobre a posição real dos lábios da foto (sem colar cabeça em boneco!).
+    """
+    w, h, fps = 1080, 1920, 24
+    total_frames = max(24, int(round(duration * fps)))
+    output_mp4.parent.mkdir(parents=True, exist_ok=True)
+
+    cuts = _read_cut_times(breakdown_path, duration)
+    aligned_words = align_phonetic_lipsync(audio_path, lyrics, duration)
+
+    layers = extract_full_photo_papercraft_layers(photo_path, output_mp4.parent, target_w=w, target_h=h)
+    bg_pil = Image.open(layers["bg_path"]).convert("RGB")
+    fg_pil = Image.open(layers["fg_path"]).convert("RGBA") if layers["fg_path"] else None
+    mouth_xy = layers["mouth_xy"]
+    mouth_w = float(layers["mouth_w"] or 52.0)
+
+    font_title = _load_font(42, bold=True)
+    font_cap = _load_font(48, bold=True)
+
+    tmp_vid = output_mp4.with_name(f"{output_mp4.stem}_raw_fotoreal.mp4")
+    enc = subprocess.Popen(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-s",
+            f"{w}x{h}",
+            "-r",
+            str(fps),
+            "-i",
+            "-",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "18",
+            "-pix_fmt",
+            "yuv420p",
+            str(tmp_vid),
+        ],
+        stdin=subprocess.PIPE,
+    )
+    assert enc.stdin is not None
+
+    for f_idx in range(total_frames):
+        step12 = f_idx // 2
+        t = (step12 * 2) / fps
+        shot_idx = sum(1 for c in cuts if c <= t) - 1
+
+        # Enquadramento alternado conforme os planos do vídeo clonado (Geral vs Médio Suave)
+        is_close = (shot_idx % 2 == 1)
+        cam_zoom = 1.12 if is_close else 1.02
+        bob_y = int(round(8.0 * math.sin(step12 * 0.65)))
+        sway_x = int(round(6.0 * math.cos(step12 * 0.45)))
+
+        # Fundo com paralaxe mais lenta (0.4x)
+        frame_im = bg_pil.copy()
+        if fg_pil is not None:
+            fg_shifted = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            fg_shifted.paste(fg_pil, (sway_x, bob_y))
+            frame_im.paste(fg_shifted, (0, 0), fg_shifted)
+
+        dr = ImageDraw.Draw(frame_im)
+        speaking_word = next((it for it in aligned_words if it["start"] <= t <= it["end"]), None)
+
+        # Boca de papel Canson sincronizada exatamente sobre os lábios reais da pessoa na foto!
+        if mouth_xy is not None and speaking_word is not None and (step12 % 2 == 0):
+            mx = int(round(mouth_xy[0] + sway_x))
+            my = int(round(mouth_xy[1] + bob_y))
+            rx = max(12, int(round(mouth_w * (0.34 if speaking_word["mouth"] == "OH" else 0.46))))
+            ry = max(9, int(round(mouth_w * (0.34 if speaking_word["mouth"] in ("AH", "OH") else 0.20))))
+            dr.ellipse((mx - rx - 4, my - ry - 4, mx + rx + 4, my + ry + 4), fill=(250, 244, 232), outline=(35, 29, 25), width=3)
+            dr.ellipse((mx - rx, my - ry, mx + rx, my + ry), fill=(122, 24, 24))
+            dr.rectangle((mx - int(rx * 0.65), my - ry + 2, mx + int(rx * 0.65), my - ry + max(4, ry // 2)), fill=(252, 250, 245))
+
+        # Aplica zoom de câmera por plano clonado ANTES dos cartões de título/legenda
+        if cam_zoom > 1.005:
+            cw_z, ch_z = int(w / cam_zoom), int(h / cam_zoom)
+            cx_f = int(mouth_xy[0]) if mouth_xy else (w // 2)
+            cy_f = int(mouth_xy[1]) if mouth_xy else int(h * 0.42)
+            x0_z = int(np.clip(cx_f - cw_z // 2, 0, w - cw_z))
+            y0_z = int(np.clip(cy_f - int(ch_z * 0.42), 0, h - ch_z))
+            frame_im = frame_im.crop((x0_z, y0_z, x0_z + cw_z, y0_z + ch_z)).resize((w, h), Image.Resampling.BILINEAR)
+            dr = ImageDraw.Draw(frame_im)
+
+        # Cartão artesanal de título no topo (primeiros 2.8s)
+        if t < 2.8 and title:
+            dr.rounded_rectangle((140, 72, w - 140, 158), radius=8, fill=(245, 238, 224), outline=(35, 29, 25), width=4)
+            dr.text((176, 92), title[:28], fill=(28, 25, 23), font=font_title)
+
+        # Cartão de legenda em papel Canson na área inferior segura (sem cobrir rosto!)
+        cur_w = speaking_word
+        if cur_w is None and aligned_words:
+            past = [it for it in aligned_words if it["start"] <= t]
+            cur_w = past[-1] if past else aligned_words[0]
+        if cur_w is not None:
+            line_txt = " ".join(it["word"] for it in aligned_words if it["line"] == cur_w["line"])[:36]
+            bbox = dr.textbbox((0, 0), line_txt, font=font_cap)
+            tw_c = bbox[2] - bbox[0]
+            tx0 = max(64, (w - tw_c) // 2)
+            dr.rounded_rectangle((tx0 - 28, 1540, min(w - 36, tx0 + tw_c + 28), 1636), radius=10, fill=(248, 243, 232), outline=(35, 29, 25), width=4)
+            dr.text((tx0, 1560), line_txt, fill=(28, 25, 23), font=font_cap)
+
+        enc.stdin.write(np.asarray(frame_im, dtype=np.uint8).tobytes())
+
+    enc.stdin.close()
+    enc.wait()
+    for k in ("bg_path", "fg_path", "styled_full_path"):
+        p_tmp = layers.get(k)
+        if p_tmp and Path(p_tmp).exists():
+            Path(p_tmp).unlink()
     _mux_audio_or_groove(tmp_vid, output_mp4, audio_path, duration)
     return output_mp4
 

@@ -73,6 +73,7 @@ from vollare_dispatch import (  # noqa: E402
     align_phonetic_lipsync,
     extract_person_alpha_rvm,
     render_clone_impacto,
+    render_foto_real_papercraft,
     render_tinta_e_pino,
 )
 
@@ -104,7 +105,8 @@ class MEMORYSTATUSEX(ctypes.Structure):
 
 def discover_vollare_engines() -> list[dict]:
     engines = [
-        {"id": "papercraft_cdp", "label": "Papercraft 2.5D CDP (12fps)"},
+        {"id": "papercraft_cdp", "label": "Palco Banda Completa 2.5D (4 Músicos)"},
+        {"id": "foto_real_papercraft", "label": "Foto Real Inteira 2.5D (Pessoa + Roupa + Fundo)"},
         {"id": "desenho_tinta_retro", "label": "Vollare Tinta & Pino (FK)"},
         {"id": "clone_impacto", "label": "Clone Impacto (Fast Cuts)"},
         {"id": "clone_vollare", "label": "Clone Vollare"},
@@ -397,20 +399,7 @@ def discover_media_pool() -> list[dict]:
             if som_count >= 16:
                 break
 
-    # 5. Caso não haja nenhuma foto local nem elenco externo, expõe quadro de amostra
-    sample_shot = WS_ROOT / "out" / "abandadepapel" / "shots" / "shot_002.jpg"
-    if sample_shot.exists() and not any(x["category"] in ("photo", "cast_locked", "vollare_cast") for x in items):
-        items.append(
-            {
-                "name": "sample_singer_ref.jpg",
-                "rel": sample_shot.relative_to(WS_ROOT).as_posix(),
-                "url": f"/files/{sample_shot.relative_to(WS_ROOT).as_posix()}",
-                "category": "photo",
-                "locked": False,
-                "source": "local",
-                "meta": {},
-            }
-        )
+    # 5. Sem fallback de frame de vídeo como foto (evita colar plano aberto como cabeça!)
 
     # 6. Vídeos renderizados em remakes/ (ignora pastas internas _thumbs e _smoke)
     for p in sorted((WS_ROOT / "remakes").rglob("*.mp4")):
@@ -581,7 +570,7 @@ def discover_cloned_videos(blueprints: list[dict] | None = None) -> list[dict]:
                 "source_video_url": f"/files/{src_rel}" if src_rel and (WS_ROOT / src_rel).is_file() else "",
                 "blueprint": bp_id,
                 "motor": cfg.get("motor") or "papercraft_cdp",
-                "photo": cfg.get("photo") or "out/abandadepapel/shots/shot_002.jpg",
+                "photo": cfg.get("photo") or "",
                 "audio": cfg.get("audio") or src_rel,
                 "lyrics": cfg.get("lyrics") or "Que o nosso amor viva | Minha dádiva | Palavras ao vento",
                 "instrument": cfg.get("instrument") or "acoustic",
@@ -1108,14 +1097,15 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
         breakdown_path = bp_path if bp_path.exists() else None
 
         update_job(job_id, status="running", progress=22, detail=f"[{motor_name}] Sincronizando Lip-Sync + Elenco...")
-        photo_rel = spec.get("photo") or "out/abandadepapel/shots/shot_002.jpg"
-        photo_path = resolve_media_rel(photo_rel)
-        if photo_path is None:
+        photo_rel = (spec.get("photo") or "").strip()
+        photo_path = resolve_media_rel(photo_rel) if photo_rel else None
+
+        # Para motores que exigem imagem (foto_real_papercraft, clone_impacto, tinta_e_pino), extrai quadro limpo se photo_path for None
+        scene_photo_path = photo_path
+        if scene_photo_path is None and motor_name in ("foto_real_papercraft", "clone_impacto", "desenho_tinta_retro"):
             fallback = WS_ROOT / "out" / bp_id / "shots" / "shot_002.jpg"
-            if not fallback.exists():
-                fallback = WS_ROOT / "out" / "abandadepapel" / "shots" / "shot_002.jpg"
             if not fallback.exists() and src_video_rel and (WS_ROOT / src_video_rel).is_file():
-                auto_shot = WS_ROOT / "assets" / f"{bp_id}_auto_ref.jpg"
+                auto_shot = WS_ROOT / "assets" / f"_{bp_id}_auto_frame.jpg"
                 auto_shot.parent.mkdir(parents=True, exist_ok=True)
                 subprocess.run(
                     ["ffmpeg", "-y", "-v", "error", "-ss", "0.8", "-i", str(WS_ROOT / src_video_rel), "-frames:v", "1", str(auto_shot)],
@@ -1123,8 +1113,8 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 )
                 fallback = auto_shot
             if not fallback.exists():
-                raise FileNotFoundError(f"Foto/elenco não encontrado: {photo_rel}")
-            photo_path = fallback
+                raise FileNotFoundError("Envie uma foto real (+ FOTO REAL) para usar este motor.")
+            scene_photo_path = fallback
 
         audio_rel = spec.get("audio") or src_video_rel or ""
         audio_path = resolve_media_rel(audio_rel) if audio_rel else None
@@ -1157,9 +1147,21 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 pass
 
         update_job(job_id, progress=48, detail=f"[{motor_name}] Renderizando 1080x1920 c/ Lip-Sync na música...")
-        if motor_name == "clone_impacto":
+        if motor_name == "foto_real_papercraft":
+            assert scene_photo_path is not None
+            render_foto_real_papercraft(
+                photo_path=scene_photo_path,
+                output_mp4=out_mp4,
+                audio_path=audio_path,
+                duration=duration,
+                title=title,
+                lyrics=lyrics_list,
+                breakdown_path=breakdown_path,
+            )
+        elif motor_name == "clone_impacto":
+            assert scene_photo_path is not None
             render_clone_impacto(
-                photo_path=photo_path,
+                photo_path=scene_photo_path,
                 output_mp4=out_mp4,
                 audio_path=audio_path,
                 duration=duration,
@@ -1168,8 +1170,9 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 breakdown_path=breakdown_path,
             )
         elif motor_name == "desenho_tinta_retro":
+            assert scene_photo_path is not None
             render_tinta_e_pino(
-                photo_path=photo_path,
+                photo_path=scene_photo_path,
                 output_mp4=out_mp4,
                 audio_path=audio_path,
                 duration=duration,
@@ -1410,7 +1413,10 @@ class CloneLabHandler(BaseHTTPRequestHandler):
             if category == "photo":
                 cutout_path = target_dir / f"{saved_path.stem}_cutout.png"
                 _, meta_info = photo_to_papercraft(saved_path, cutout_path, size=512, k_colors=10)
-                cutout_rel = cutout_path.relative_to(WS_ROOT).as_posix()
+                if meta_info.get("valid_head") and cutout_path.is_file():
+                    cutout_rel = cutout_path.relative_to(WS_ROOT).as_posix()
+                else:
+                    cutout_rel = saved_path.relative_to(WS_ROOT).as_posix()
 
             self._send_json(
                 {
@@ -1530,7 +1536,7 @@ class CloneLabHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": False, "error": "Nenhum vídeo encontrado em Vídeos a Clonar (inbox/)."}, 400)
                 return
             motor = payload.get("motor") or "papercraft_cdp"
-            photo = payload.get("photo") or "out/abandadepapel/shots/shot_002.jpg"
+            photo = (payload.get("photo") or "").strip()
             wm_text = payload.get("watermark_text") or ""
             wm_pos = payload.get("watermark_pos") or "off"
             lyrics = payload.get("lyrics") or "Que o nosso amor viva | Minha dádiva | Palavras ao vento"
@@ -1570,7 +1576,7 @@ class CloneLabHandler(BaseHTTPRequestHandler):
                 "source_video_rel": payload.get("source_video_rel") or "",
                 "blueprint": payload.get("blueprint") or "abandadepapel",
                 "motor": payload.get("motor") or "papercraft_cdp",
-                "photo": payload.get("photo") or "out/abandadepapel/shots/shot_002.jpg",
+                "photo": (payload.get("photo") or "").strip(),
                 "audio": payload.get("audio") or "",
                 "lyrics": payload.get("lyrics") or "Palavras ao vento | Clonagem 1080p",
                 "instrument": payload.get("instrument") or "acoustic",

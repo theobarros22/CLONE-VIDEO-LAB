@@ -401,7 +401,7 @@
                           <circle cx="188" cy="317" r="1.9" fill="#171717"/>
                           <line x1="178" y1="325" x2="186" y2="325" stroke="#171717" stroke-width="1.8" stroke-linecap="round"/>
                         </g>
-                        <image class="photo-head hidden cut-piece" x="154" y="278" width="56" height="58" preserveAspectRatio="xMidYMid slice"/>
+                        <image class="photo-head hidden cut-piece" x="160" y="290" width="44" height="46" preserveAspectRatio="xMidYMid contain"/>
                       </g>
                     </g>
                     <g id="drumstick-l" style="transform-origin: 166px 346px;">
@@ -446,7 +446,7 @@
                           <circle cx="53" cy="321" r="2" fill="#171717"/>
                           <polygon points="40,328 48,326 56,328 53,331 48,329 43,331" fill="#1c1917"/>
                         </g>
-                        <image class="photo-head hidden cut-piece" x="18" y="276" width="60" height="62" preserveAspectRatio="xMidYMid slice"/>
+                        <image class="photo-head hidden cut-piece" x="25" y="290" width="46" height="48" preserveAspectRatio="xMidYMid contain"/>
                       </g>
                       <!-- Correia + Guitarra em 4 camadas -->
                       <line x1="56" y1="340" x2="38" y2="372" stroke="#7c2d12" stroke-width="3.2"/>
@@ -517,8 +517,8 @@
                             </g>
                           </g>
                           <g class="photo-head-wrap hidden">
-                            <image id="star-photo-img" class="photo-head cut-piece" x="76" y="266" width="72" height="74" preserveAspectRatio="xMidYMid slice"/>
-                            <rect class="rustic-detail" x="104" y="264" width="16" height="5.5" transform="rotate(-5 112 267)" fill="rgba(245, 232, 199, 0.88)" stroke="rgba(120,90,50,0.4)" stroke-width="0.7"/>
+                            <rect x="106" y="328" width="12" height="10" fill="#e8c3a5" stroke="#231d19" stroke-width="1.4"/>
+                            <image id="star-photo-img" class="photo-head cut-piece" x="88" y="286" width="48" height="50" preserveAspectRatio="xMidYMid contain"/>
                           </g>
                         </g>
 
@@ -610,7 +610,7 @@
                             <polygon points="243,328 254,328 252,334 245,334" fill="#991b1b" stroke="#faf4e8" stroke-width="1.1"/>
                           </g>
                         </g>
-                        <image class="photo-head hidden cut-piece" x="219" y="276" width="58" height="60" preserveAspectRatio="xMidYMid slice"/>
+                        <image class="photo-head hidden cut-piece" x="225" y="290" width="46" height="48" preserveAspectRatio="xMidYMid contain"/>
                       </g>
                       <line x1="235" y1="369" x2="288" y2="357" stroke="#3b2618" stroke-width="4.2" stroke-linecap="round"/>
                       <ellipse cx="244" cy="369" rx="18" ry="13" fill="#b86b3d" stroke="#faf4e8" stroke-width="1.5" class="cut-piece"/>
@@ -1124,6 +1124,7 @@
         if (defHead) defHead.style.display = dataUrl ? 'none' : 'block';
 
         if (slotKey === 'star') {
+          state.hasStarPhoto = Boolean(dataUrl);
           const wrap = slot.querySelector('.photo-head-wrap');
           const imgEl = el('star-photo-img');
           if (dataUrl) {
@@ -1232,8 +1233,9 @@
           el('star-arm-l').style.transform = `rotate(${(-bass * 6).toFixed(2)}deg)`;
         }
 
-        // Posição calibrada da boca + troca de recorte sincronizada à voz
-        el('mouth-anchor').setAttribute('transform', `translate(112, ${state.mouthY})`);
+        // Posição e escala calibradas da boca (delicada sobre rosto real, maior no boneco nativo)
+        const mScale = state.hasStarPhoto ? 0.56 : 1.0;
+        el('mouth-anchor').setAttribute('transform', `translate(112, ${state.mouthY}) scale(${mScale})`);
         if (vocal < 0.16) {
           setMouth(stepSide === 0 && bass > 0.52 ? 4 : 0);
         } else if (vocal < 0.38) {
@@ -1277,8 +1279,9 @@
           document.body.classList.add('headless-1080');
           if (cfg.title) {
             el('plaque-title').textContent = cfg.title;
-            el('drum-line-1').textContent = cfg.title.slice(0, 9).toUpperCase();
-            el('drum-line-2').textContent = cfg.title.slice(9, 18).trim().toUpperCase() || 'AO VIVO';
+            const wds = cfg.title.trim().toUpperCase().split(/\s+/);
+            el('drum-line-1').textContent = (wds[0] || 'BANDA').slice(0, 10);
+            el('drum-line-2').textContent = (wds.slice(1).join(' ') || 'AO VIVO').slice(0, 11);
           }
           if (cfg.instrument) setInstrument(cfg.instrument);
           if (typeof cfg.rustic === 'boolean') {
@@ -1286,8 +1289,14 @@
             viewport.classList.toggle('mode-rustic', state.rustic);
           }
           if (cfg.mouthY) state.mouthY = cfg.mouthY;
-          if (cfg.starPhotoDataUrl) {
+          if (cfg.memberPhotos && typeof cfg.memberPhotos === 'object') {
+            ['star', 'left', 'right', 'drummer'].forEach((slot) => {
+              applyMemberPhoto(slot, cfg.memberPhotos[slot] || null);
+            });
+          } else if (cfg.starPhotoDataUrl) {
             applyMemberPhoto('star', cfg.starPhotoDataUrl);
+          } else {
+            ['star', 'left', 'right', 'drummer'].forEach((slot) => applyMemberPhoto(slot, null));
           }
           if (cfg.shots && cfg.shots.length) {
             state.shots = cfg.shots;

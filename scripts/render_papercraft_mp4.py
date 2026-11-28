@@ -277,7 +277,7 @@ def pick_lyric_at_time(real_t: float, total_dur: float, srt_cues: list[tuple[flo
 def _render_via_chrome_cdp(
     browser_exe: Path,
     studio_html: Path,
-    cutout_png: Path,
+    cutout_png: Path | None,
     meta: dict,
     wav_path: Path,
     bass_env: np.ndarray,
@@ -354,21 +354,32 @@ def _render_via_chrome_cdp(
                 break
             time.sleep(0.1)
 
-        b64_img = base64.b64encode(cutout_png.read_bytes()).decode("ascii")
-        # Mapeia mouth_y_norm da imagem 72x74 (x=76, y=266) para o palco SVG 306x544!
-        mouth_svg_y = round(266.0 + float(meta.get("mouth_y_norm", 0.69)) * 74.0, 1)
-        mouth_svg_y = float(np.clip(mouth_svg_y, 308.0, 336.0))
+        member_photos: dict[str, str] = {}
+        mouth_svg_y = 325.0
+        if cutout_png is not None and cutout_png.is_file() and meta.get("valid_head"):
+            for m_info in meta.get("members") or []:
+                m_path = Path(m_info["path"])
+                slot = m_info.get("slot") or "star"
+                if m_path.is_file():
+                    b64_m = base64.b64encode(m_path.read_bytes()).decode("ascii")
+                    member_photos[slot] = f"data:image/png;base64,{b64_m}"
+            if not member_photos:
+                b64_img = base64.b64encode(cutout_png.read_bytes()).decode("ascii")
+                member_photos["star"] = f"data:image/png;base64,{b64_img}"
+            # Mapeia mouth_y_norm da caixa anatômica 48x50 (x=88, y=286) para o palco SVG 306x544!
+            mouth_svg_y = round(286.0 + float(meta.get("mouth_y_norm", 0.69)) * 50.0, 1)
+            mouth_svg_y = float(np.clip(mouth_svg_y, 312.0, 333.0))
 
         default_shots = shot_schedule or [
-            {"start": i * 1.667, "end": (i + 1) * 1.667, "cam": ["wide", "singer", "punch", "right"][i % 4], "sky": ["day", "sunset", "dusk"][min(2, i // 2)]}
-            for i in range(max(4, math.ceil((total_frames / 24.0) / 1.667)))
+            {"start": i * 1.8, "end": (i + 1) * 1.8, "cam": ["wide", "singer", "left", "wide", "right"][i % 5], "sky": ["day", "sunset", "dusk"][min(2, i // 2)]}
+            for i in range(max(4, math.ceil((total_frames / 24.0) / 1.8)))
         ]
         cfg_payload = {
             "title": title,
             "instrument": instrument,
             "rustic": True,
             "mouthY": mouth_svg_y,
-            "starPhotoDataUrl": f"data:image/png;base64,{b64_img}",
+            "memberPhotos": member_photos,
             "shots": default_shots,
             "duration": total_frames / 24.0,
         }
@@ -507,8 +518,8 @@ def _render_via_pillow_fallback(
 
 
 def render_video(
-    photo_path: Path,
-    output_mp4: Path,
+    photo_path: Path | None = None,
+    output_mp4: Path = Path("remakes/papercraft_1080p.mp4"),
     audio_path: Path | None = None,
     duration: float = 12.0,
     title: str = "Papercraft Studio",
@@ -523,16 +534,22 @@ def render_video(
     srt_cues = parse_srt(srt_path) if (srt_path and srt_path.exists()) else []
     shot_schedule = load_shot_schedule(breakdown_path)
     lyrics = lyrics or [
-        "Foto real virou Papercraft!",
-        "Cantando no ritmo da música",
-        "Tocando e dançando em 12 fps",
-        "Colagem artesanal Full HD!",
+        "Palavras Ao Vento",
+        "Que o nosso amor pra sempre viva",
+        "Minha dádiva",
+        "Palavras ao vento!",
     ]
 
     with tempfile.TemporaryDirectory() as td:
         tmp_dir = Path(td)
-        cutout_png = tmp_dir / "head_cutout.png"
-        _, meta = photo_to_papercraft(photo_path, cutout_png, size=512, k_colors=10)
+        cutout_png: Path | None = None
+        meta: dict = {"valid_head": False}
+        if photo_path is not None and photo_path.is_file():
+            cand_png = tmp_dir / "head_cutout.png"
+            _, meta = photo_to_papercraft(photo_path, cand_png, size=512, k_colors=10)
+            if meta.get("valid_head"):
+                cutout_png = cand_png
+
         wav_path, bass_env, vocal_env, total_frames = load_or_synthesize_audio(audio_path, duration, tmp_dir)
 
         browser_exe = find_headless_browser() if engine in ("auto", "chrome-1080p") else None
@@ -555,6 +572,8 @@ def render_video(
                 tmp_dir=tmp_dir,
             )
         else:
+            if cutout_png is None:
+                raise RuntimeError("Chrome/Edge necessário para renderizar o palco da banda completa.")
             _render_via_pillow_fallback(
                 cutout_png=cutout_png,
                 wav_path=wav_path,

@@ -964,7 +964,8 @@
       const FALLBACK_STATE = {
         telemetry: { ram_pct: 68, ram_free_gb: 5.1, ram_total_gb: 16.0, workers_active: 0, workers_max: 2, chrome_1080p: true, rea_video: true, vollare_qa: true, papercraft_lib: true, som_lib: true, vollare_motores: 22 },
         engines: [
-          { id: 'papercraft_cdp', label: 'Papercraft 2.5D CDP (12fps)' },
+          { id: 'papercraft_cdp', label: 'Palco Banda Completa 2.5D (4 Músicos)' },
+          { id: 'foto_real_papercraft', label: 'Foto Real Inteira 2.5D (Pessoa + Roupa + Fundo)' },
           { id: 'desenho_tinta_retro', label: 'Vollare Tinta & Pino (FK)' },
           { id: 'clone_impacto', label: 'Clone Impacto (Fast Cuts)' },
           { id: 'vox_colagem', label: 'Vox Colagem Editorial' }
@@ -997,7 +998,7 @@
         activeBpId: 'abandadepapel',
         mediaFilter: 'all',
         compareMode: false,
-        selectedPhotoRel: 'out/abandadepapel/shots/shot_002.jpg',
+        selectedPhotoRel: '',
         selectedAudioRel: 'inbox/abandadepapel_DgPaoHTljh7.mp4',
         tlZoom: 1.0,
         tlSnapBeat: true,
@@ -1009,8 +1010,8 @@
         activeCloneObj: null,
         knownRunningJobs: new Set(),
         batchRows: [
-          { id: 'clone_001', motor: 'papercraft_cdp', blueprint: 'abandadepapel', photo: 'out/abandadepapel/shots/shot_002.jpg', audio: 'inbox/abandadepapel_DgPaoHTljh7.mp4', title: 'Clone Show #01', lyrics: 'Que o nosso amor viva | Minha dádiva', instrument: 'acoustic', duration: 6 },
-          { id: 'clone_002', motor: 'desenho_tinta_retro', blueprint: 'abandadepapel', photo: 'out/abandadepapel/shots/shot_012.jpg', audio: 'inbox/abandadepapel_DgPaoHTljh7.mp4', title: 'Clone Solo #02', lyrics: 'Palavras, palavras | Ao vento!', instrument: 'solo', duration: 6 }
+          { id: 'clone_001', motor: 'papercraft_cdp', blueprint: 'abandadepapel', photo: '', audio: 'inbox/abandadepapel_DgPaoHTljh7.mp4', title: 'Banda Completa #01', lyrics: 'Que o nosso amor viva | Minha dádiva', instrument: 'acoustic', duration: 6 },
+          { id: 'clone_002', motor: 'foto_real_papercraft', blueprint: 'abandadepapel', photo: '', audio: 'inbox/abandadepapel_DgPaoHTljh7.mp4', title: 'Foto Real 2.5D #02', lyrics: 'Palavras, palavras | Ao vento!', instrument: 'solo', duration: 6 }
         ]
       };
 
@@ -1091,14 +1092,14 @@
         const audios = app.data.media.filter((m) => m.category === 'ref_video' || m.category === 'audio' || m.category === 'vollare_audio');
         const engines = app.data.engines || FALLBACK_STATE.engines;
 
-        const curPhoto = (app.activeCloneObj && app.activeCloneObj.photo) || app.selectedPhotoRel;
+        const curPhoto = (app.activeCloneObj && app.activeCloneObj.photo !== undefined) ? app.activeCloneObj.photo : app.selectedPhotoRel;
         const curAudio = (app.activeCloneObj && app.activeCloneObj.audio) || app.selectedAudioRel;
         const curMotor = (app.activeCloneObj && app.activeCloneObj.motor) || 'papercraft_cdp';
 
         const wbPhoto = el('wb-photo');
-        wbPhoto.innerHTML = photos.length
-          ? photos.map((p) => `<option value="${p.rel}" ${p.rel === curPhoto ? 'selected' : ''}>${p.name}</option>`).join('')
-          : `<option value="${curPhoto}">${curPhoto.split('/').pop()}</option>`;
+        wbPhoto.innerHTML = `<option value="" ${!curPhoto ? 'selected' : ''}>🎸 Banda Completa Nativa (4 Músicos)</option>` + photos.map((p) =>
+          `<option value="${p.rel}" ${p.rel === curPhoto ? 'selected' : ''}>${p.name}</option>`
+        ).join('');
 
         const wbAudio = el('wb-audio');
         wbAudio.innerHTML = `<option value="">Trilha Original do Vídeo</option>` + audios.map((a) =>
