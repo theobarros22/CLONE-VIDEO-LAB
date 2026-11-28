@@ -1,0 +1,30 @@
+# Exemplo de Lote em Massa — Clonagem & Criação Papercraft Stop-Motion
+# Rode com:
+#   .\.venv\Scripts\python.exe scripts\batch_papercraft.py jobs\batch_example.yaml
+
+batch_name: lote_demo_papercraft
+
+defaults:
+  # Clona automaticamente os cortes exatos medidos pelo rea-video na referência!
+  breakdown: out/abandadepapel/breakdown.json
+  duration: 6.0
+  instrument: acoustic
+
+videos:
+  - id: clone_01_violao
+    title: "Show Acustico #01"
+    photo: out/abandadepapel/shots/shot_002.jpg
+    audio: inbox/abandadepapel_DgPaoHTljh7.mp4
+    instrument: acoustic
+    lyrics:
+      - "Que o nosso amor pra sempre viva"
+      - "Minha dadiva"
+
+  - id: clone_02_solo_danca
+    title: "Solo Dancando #02"
+    photo: out/abandadepapel/shots/shot_012.jpg
+    audio: inbox/abandadepapel_DgPaoHTljh7.mp4
+    instrument: solo
+    lyrics:
+      - "Palavras, palavras"
+      - "Ao vento!"

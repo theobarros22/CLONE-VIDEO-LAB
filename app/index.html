@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CLONE VIDEO LAB · Control Center</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-void: #070a0f;
+      --bg-panel: #0c1118;
+      --bg-elevated: #111923;
+      --line: #1d2939;
+      --line-bright: #2c4059;
+      --fg-main: #e6eef8;
+      --fg-dim: #7f93ad;
+      --cyan: #22d3ee;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-void);
+      color: var(--fg-main);
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      overflow-x: hidden;
+    }
+    .visually-hidden {
+      position: absolute;
+      clip-path: inset(50%);
+      overflow: hidden;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      border: 0;
+      white-space: nowrap;
+    }
+    .visually-hidden:focus-visible + .file-trigger {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+    button:focus-visible, input:focus-visible, select:focus-visible, [tabindex="0"]:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+
+    /* Abas Acessíveis (modern-web-guidance `tabs`: sublinhado 3px em ::after, nunca só cor) */
+    [role="tab"] {
+      position: relative;
+      flex: none;
+      color: var(--fg-dim);
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+    }
+    [role="tab"][aria-selected="true"] {
+      color: var(--fg-main);
+    }
+    [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--cyan);
+    }
+
+    /* Native <progress> custom styling (modern-web-guidance `progress`: regras separadas -webkit / -moz) */
+    progress {
+      appearance: none;
+      border: 0 solid;
+      overflow: clip;
+      container-type: inline-size;
+      --progress-bar-radius: 1e5px;
+      --progress-bar-track: #172130;
+      --progress-bar-fill: var(--cyan);
+      --progress-bar-indeterminate-size: 32%;
+      --progress-bar-indeterminate-animation-duration: 1.5s;
+      border-radius: var(--progress-bar-radius);
+      background: var(--progress-bar-track);
+      height: 6px;
+      width: 100%;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      progress { --progress-bar-indeterminate-animation-duration: 10s; }
+    }
+    progress:indeterminate {
+      --progress-bar-animation: progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite linear;
+    }
+    progress::-webkit-progress-bar {
+      background: transparent;
+    }
+    progress::-webkit-progress-value {
+      background: var(--progress-bar-fill);
+      border-radius: var(--progress-bar-radius);
+      transition: inline-size 0.3s;
+      animation: var(--progress-bar-animation, revert-rule);
+    }
+    progress::-moz-progress-bar {
+      background: var(--progress-bar-fill);
+      border-radius: var(--progress-bar-radius);
+      transition: inline-size 0.3s;
+      animation: var(--progress-bar-animation, revert-rule);
+    }
+    @keyframes progress-bar-indeterminate {
+      from, to { inline-size: var(--progress-bar-indeterminate-size); margin-right: auto; }
+      from { translate: -100%; }
+      to { translate: 100cqi; }
+    }
+
+    /* Tabela Responsiva da Matriz de Lote (modern-web-guidance `responsive-table`) */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: 360px;
+      container-type: inline-size;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .batch-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      --label-2: "Motor Vollare";
+      --label-3: "Blueprint Ref";
+      --label-4: "Foto / Cast";
+      --label-5: "Áudio";
+      --label-6: "Título na Placa";
+      --label-7: "Letras (|)";
+      --label-8: "Performance";
+      --label-9: "Seg";
+      --label-10: "Ação";
+    }
+    .batch-table thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #101824;
+    }
+    .batch-table th, .batch-table td {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      white-space: nowrap;
+    }
+    .batch-table tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: #0e1520;
+      font-family: ui-monospace, monospace;
+      color: var(--cyan);
+    }
+    @container (width < 600px) {
+      .batch-table, .batch-table thead, .batch-table tbody, .batch-table tr, .batch-table th, .batch-table td {
+        display: block;
+      }
+      .batch-table thead { display: none; }
+      .batch-table tr { margin-block-end: 10px; border: 1px solid var(--line); border-radius: 6px; }
+      .batch-table tbody th { position: sticky; inset-block-start: 0; z-index: 2; }
+      .batch-table td:nth-child(2)::before { content: var(--label-2) ": "; color: var(--fg-dim); }
+      .batch-table td:nth-child(3)::before { content: var(--label-3) ": "; color: var(--fg-dim); }
+      .batch-table td:nth-child(4)::before { content: var(--label-4) ": "; color: var(--fg-dim); }
+      .batch-table td:nth-child(5)::before { content: var(--label-5) ": "; color: var(--fg-dim); }
+      .batch-table td:nth-child(6)::before { content: var(--label-6) ": "; color: var(--fg-dim); }
+      .batch-table td:nth-child(7)::before { content: var(--label-7) ": "; color: var(--fg-dim); }
+      .batch-table td:nth-child(8)::before { content: var(--label-8) ": "; color: var(--fg-dim); }
+      .batch-table td:nth-child(9)::before { content: var(--label-9) ": "; color: var(--fg-dim); }
+    }
+
+    .panel-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .panel-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #b7c8de;
+    }
+    .dag-node {
+      background: #101824;
+      border: 1px solid #24364d;
+      border-radius: 6px;
+      padding: 5px 8px;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.15s;
+    }
+    .dag-node.active {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.28);
+    }
+    .color-wheel {
+      width: 66px;
+      height: 66px;
+      border-radius: 9999px;
+      background: conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #ec4899, #ef4444);
+      position: relative;
+      box-shadow: inset 0 0 14px rgba(0,0,0,0.65);
+      border: 1px solid #2c4059;
+    }
+    .color-wheel::after {
+      content: "";
+      position: absolute;
+      inset: 16px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(255,255,255,0.85), rgba(30,41,59,0.5));
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- TOP CONTROL BAR (ESTILO LUMEN CONTROL CENTER)                         -->
+  <!-- ===================================================================== -->
+  <header class="h-11 px-3 bg-[#090d13] border-b border-[#1d2939] flex items-center justify-between gap-3 shrink-0">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="flex items-center gap-2">
+        <span class="w-5 h-5 rounded-full bg-cyan-400/20 border border-cyan-400 flex items-center justify-center text-cyan-300 font-black text-[10px]">◆</span>
+        <span class="font-black tracking-wider text-sm text-white">CLONE VIDEO LAB</span>
+        <span class="text-[11px] text-[#7f93ad] hidden sm:inline">CONTROL CENTER</span>
+      </div>
+
+      <div class="h-4 w-px bg-[#1d2939] hidden md:block"></div>
+
+      <label for="sel-blueprint" class="visually-hidden">Blueprint de Referência Ativo</label>
+      <select id="sel-blueprint" name="active_blueprint" class="px-2.5 py-1 rounded bg-[#111923] border border-[#24364d] text-xs font-mono text-cyan-200">
+        <option value="abandadepapel">ABANDADEPAPEL · 16 SHOTS · 145.6 BPM</option>
+      </select>
+
+      <span id="hdr-specs" class="hidden lg:inline font-mono text-[11px] text-[#7f93ad]">1080×1920 · 24p (12fps ON-TWOS) · REC.709</span>
+    </div>
+
+    <!-- MÓDULOS PRINCIPAIS (ABAS ACESSÍVEIS) -->
+    <div role="tablist" aria-label="Módulos do Clone Video Lab" class="flex items-center gap-1 h-full">
+      <button type="button" role="tab" id="tab-edit" aria-selected="true" class="px-3 h-full text-xs font-bold tracking-wider">EDIT &amp; MONITOR</button>
+      <button type="button" role="tab" id="tab-batch" aria-selected="false" tabindex="-1" class="px-3 h-full text-xs font-bold tracking-wider">BATCH MATRIX (MASSA)</button>
+      <button type="button" role="tab" id="tab-clone" aria-selected="false" tabindex="-1" class="px-3 h-full text-xs font-bold tracking-wider">CLONE INGEST</button>
+    </div>
+
+    <!-- STATUS + TELEMETRIA REAL -->
+    <div class="flex items-center gap-3 shrink-0">
+      <span id="engine-badge" role="status" aria-live="polite" class="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 text-[11px] font-semibold flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="status-text">ENGINE · LIVE</span>
+      </span>
+      <div class="hidden xl:flex flex-col w-28 gap-1">
+        <div class="flex justify-between text-[10px] font-mono text-[#7f93ad]">
+          <span>RAM</span>
+          <span id="tel-ram">--%</span>
+        </div>
+        <progress id="prog-ram" max="100" value="45" aria-label="Uso de memória RAM"></progress>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- CORPO PRINCIPAL EM 3 COLUNAS (MEDIA+QUEUE | DAG+MONITOR | REF+BUS)    -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2 p-2 min-h-0">
+
+    <!-- COLUNA ESQUERDA (3 cols): MEDIAPOOL + RENDER QUEUE -->
+    <section class="lg:col-span-3 flex flex-col gap-2 min-h-0">
+
+      <!-- MEDIAPOOL · IDENTITY LOCK -->
+      <div class="panel-box flex-1 flex flex-col min-h-[250px]">
+        <div class="panel-hdr">
+          <span class="flex items-center gap-1.5"><span class="text-cyan-400">◆</span> MEDIAPOOL · IDENTITY LOCK</span>
+          <span id="media-count" class="font-mono text-[#7f93ad]">0 ITEMS</span>
+        </div>
+
+        <div class="p-2 border-b border-[#1d2939] flex flex-wrap items-center justify-between gap-1.5">
+          <div class="flex gap-1 text-[10px] font-bold">
+            <button data-mfilter="all" type="button" class="mfilter-btn px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 cursor-pointer">ALL</button>
+            <button data-mfilter="vollare" type="button" class="mfilter-btn px-2 py-0.5 rounded bg-[#111923] text-amber-300 border border-amber-500/40 cursor-pointer" title="Ativos prontos de L:\bibliotecas\PAPERCRAFT e L:\bibliotecas\SOM">VOLLARE</button>
+            <button data-mfilter="cast" type="button" class="mfilter-btn px-2 py-0.5 rounded bg-[#111923] text-[#7f93ad] border border-[#1d2939] cursor-pointer">CAST</button>
+            <button data-mfilter="ref" type="button" class="mfilter-btn px-2 py-0.5 rounded bg-[#111923] text-[#7f93ad] border border-[#1d2939] cursor-pointer">REFS</button>
+            <button data-mfilter="render" type="button" class="mfilter-btn px-2 py-0.5 rounded bg-[#111923] text-[#7f93ad] border border-[#1d2939] cursor-pointer">MP4</button>
+          </div>
+
+          <div class="flex gap-1">
+            <input id="inp-upload-photo" name="upload_photo" type="file" accept="image/*" class="visually-hidden" />
+            <label for="inp-upload-photo" class="file-trigger px-2 py-0.5 rounded bg-cyan-500 text-slate-950 font-bold text-[10px] cursor-pointer" title="Envia foto real e gera Identity Lock Papercraft automaticamente!">
+              + FOTO REAL
+            </label>
+            <input id="inp-upload-media" name="upload_media" type="file" accept="video/*,audio/*" class="visually-hidden" />
+            <label for="inp-upload-media" class="file-trigger px-2 py-0.5 rounded bg-[#162231] border border-[#2c4059] text-slate-200 font-semibold text-[10px] cursor-pointer">
+              + MÍDIA
+            </label>
+          </div>
+        </div>
+
+        <div id="mediapool-grid" class="p-2 grid grid-cols-3 gap-1.5 overflow-y-auto max-h-[255px]"></div>
+      </div>
+
+      <!-- RENDER QUEUE · BATCH JOBS -->
+      <div class="panel-box flex flex-col min-h-[210px]">
+        <div class="panel-hdr">
+          <span class="flex items-center gap-1.5"><span class="text-amber-400">◆</span> RENDER QUEUE · JOBS</span>
+          <span id="worker-pool-lbl" class="font-mono text-[#7f93ad]">WORKERS 0/2</span>
+        </div>
+        <div id="jobs-list" class="p-2 space-y-2 overflow-y-auto max-h-[205px]"></div>
+      </div>
+
+    </section>
+
+    <!-- COLUNA CENTRAL (6 cols): PIPELINE GRAPH + PAINÉIS DE TRABALHO -->
+    <section class="lg:col-span-6 flex flex-col gap-2 min-h-0">
+
+      <!-- PIPELINE GRAPH · DAG DE CLONAGEM & ESCALA -->
+      <div class="panel-box">
+        <div class="panel-hdr">
+          <span class="flex items-center gap-1.5"><span class="text-cyan-400">◆</span> PIPELINE GRAPH · CLONE &amp; BATCH ENGINE</span>
+          <span class="font-mono text-[10px] text-[#7f93ad]">7 NODES · DETERMINISTIC 1080P</span>
+        </div>
+        <div class="p-2.5 overflow-x-auto">
+          <div class="min-w-[590px] flex items-center justify-between gap-1.5 text-[10px] font-mono">
+            <div data-node="clone" class="dag-node">
+              <div class="text-amber-300 font-bold">01 REF INGEST</div>
+              <div class="text-[#7f93ad]">rea-video · 24p</div>
+            </div>
+            <span class="text-cyan-500">──►</span>
+            <div data-node="edit" class="dag-node active">
+              <div class="text-cyan-300 font-bold">02 BLUEPRINT</div>
+              <div id="dag-shots-lbl" class="text-[#7f93ad]">16 shots locked</div>
+            </div>
+            <span class="text-cyan-500">──►</span>
+            <div data-node="batch" class="dag-node">
+              <div class="text-rose-300 font-bold">03 IDENTITY &amp; CSV</div>
+              <div class="text-[#7f93ad]">YuNet + GrabCut</div>
+            </div>
+            <span class="text-cyan-500">──►</span>
+            <div data-node="edit" class="dag-node">
+              <div class="text-emerald-300 font-bold">04 STAGE 2.5D</div>
+              <div class="text-[#7f93ad]">12fps + FFT Sync</div>
+            </div>
+            <span class="text-cyan-500">──►</span>
+            <div data-node="batch" class="dag-node">
+              <div class="text-purple-300 font-bold">05 DELIVER QC</div>
+              <div class="text-[#7f93ad]">H.264 · -14 LUFS</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAINEL 1: EDIT & PROGRAM MONITOR (COM SCOPES REAIS EM CANVAS!) -->
+      <div role="tabpanel" id="panel-edit" aria-labelledby="tab-edit">
+        <div class="panel-box flex flex-col">
+          <div class="panel-hdr">
+            <span class="flex items-center gap-1.5"><span class="text-cyan-400">◆</span> PROGRAM MONITOR · MASTER SEQUENCE</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-view-single" type="button" class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-[10px] font-bold cursor-pointer">SINGLE</button>
+              <button id="btn-view-compare" type="button" class="px-2 py-0.5 rounded bg-[#111923] border border-[#24364d] text-[#7f93ad] text-[10px] font-bold cursor-pointer">COMPARE REF ↔ CLONE</button>
+            </div>
+          </div>
+
+          <div class="p-2.5 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
+
+            <!-- ESQUERDA DO MONITOR: SCOPES REAIS DE VÍDEO (VECTORSCOPE + RGB PARADE + WAVEFORM) -->
+            <div class="md:col-span-4 flex flex-col justify-between gap-2 bg-[#080c11] p-2 rounded border border-[#172231]">
+              <div>
+                <div class="text-[9px] font-mono text-[#7f93ad] mb-1 flex justify-between"><span>VECTORSCOPE</span><span>CHROMA</span></div>
+                <canvas id="scope-vector" width="150" height="104" class="w-full h-[96px] rounded bg-[#05080c] border border-[#141e2b]"></canvas>
+              </div>
+              <div>
+                <div class="text-[9px] font-mono text-[#7f93ad] mb-1 flex justify-between"><span>RGB PARADE</span><span>8-BIT</span></div>
+                <canvas id="scope-parade" width="150" height="84" class="w-full h-[78px] rounded bg-[#05080c] border border-[#141e2b]"></canvas>
+              </div>
+              <div>
+                <div class="text-[9px] font-mono text-[#7f93ad] mb-1 flex justify-between"><span>LUMA WAVEFORM</span><span>IRE</span></div>
+                <canvas id="scope-luma" width="150" height="76" class="w-full h-[72px] rounded bg-[#05080c] border border-[#141e2b]"></canvas>
+              </div>
+              <div class="text-[9px] font-mono text-emerald-400/90 pt-1 border-t border-[#141e2b]">
+                REC.709 · GAMUT OK · LIVE PIXEL READ
+              </div>
+            </div>
+
+            <!-- CENTRO: PLAYER 9:16 (OU LADO A LADO REF vs CLONE) -->
+            <div class="md:col-span-5 flex flex-col items-center justify-between bg-[#06090d] p-2 rounded border border-[#1d2939]">
+              <div class="w-full flex items-center justify-between text-[10px] font-mono text-cyan-300 mb-1 px-1">
+                <span id="pgm-tc">PGM 00:00:00:00</span>
+                <span id="pgm-shot-tag" class="px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-800 text-[9px]">SH 01</span>
+              </div>
+
+              <div id="video-stage-wrap" class="w-full flex items-center justify-center gap-1.5 my-auto">
+                <div id="ref-video-col" class="hidden flex-1 flex-col items-center">
+                  <span class="text-[9px] font-mono text-amber-300 mb-0.5">ORIGINAL REF</span>
+                  <video id="vid-ref" crossorigin="anonymous" playsinline muted loop class="w-full max-h-[300px] aspect-[9/16] bg-black rounded border border-amber-500/40 object-contain"></video>
+                </div>
+                <div class="flex-1 flex flex-col items-center">
+                  <span id="main-vid-label" class="hidden text-[9px] font-mono text-cyan-300 mb-0.5">CLONE RENDER</span>
+                  <video id="vid-main" crossorigin="anonymous" playsinline loop class="w-full max-w-[186px] max-h-[325px] aspect-[9/16] bg-black rounded border border-cyan-500/40 object-contain"></video>
+                </div>
+              </div>
+
+              <!-- Transporte -->
+              <div class="w-full flex items-center justify-between gap-1 pt-2 mt-1 border-t border-[#172231] text-xs font-mono">
+                <button id="btn-vid-restart" type="button" class="px-2 py-1 rounded bg-[#111923] border border-[#24364d] cursor-pointer" aria-label="Voltar ao início">|◀</button>
+                <button id="btn-vid-play" type="button" class="flex-1 py-1 rounded bg-cyan-500 text-slate-950 font-bold cursor-pointer">Tocar</button>
+                <button id="btn-quick-render" type="button" class="px-2.5 py-1 rounded bg-amber-500 text-slate-950 font-bold cursor-pointer" title="Renderizar vídeo rápido de teste em 1080p">+ Render 1080p</button>
+              </div>
+            </div>
+
+            <!-- DIREITA DO MONITOR: CURVAS + DADOS DO PLANO + 3 MEDIDORES QC -->
+            <div class="md:col-span-3 flex flex-col justify-between bg-[#080c11] p-2 rounded border border-[#172231] font-mono text-[10px]">
+              <div>
+                <div class="text-[#7f93ad] mb-1">MOTION &amp; CUT CURVE</div>
+                <svg viewBox="0 0 140 74" class="w-full h-[70px] bg-[#05080c] rounded border border-[#141e2b]">
+                  <polyline points="6,64 34,26 68,42 104,16 134,28" fill="none" stroke="#22d3ee" stroke-width="1.6"/>
+                  <polyline points="6,54 34,46 68,22 104,34 134,18" fill="none" stroke="#f59e0b" stroke-width="1.3" opacity="0.8"/>
+                </svg>
+              </div>
+
+              <div class="space-y-1.5 my-2">
+                <div class="flex justify-between"><span class="text-[#7f93ad]">Engine</span><span class="text-cyan-300">Papercraft CDP</span></div>
+                <div class="flex justify-between"><span class="text-[#7f93ad]">Cadência</span><span>12 fps (em 2)</span></div>
+                <div class="flex justify-between"><span class="text-[#7f93ad]">Borda</span><span>Canson #FAF4E8</span></div>
+                <div class="flex justify-between"><span class="text-[#7f93ad]">Master</span><span class="text-emerald-300">-14.0 LUFS</span></div>
+              </div>
+
+              <!-- 3 Gauges Circulares de Qualidade -->
+              <div class="grid grid-cols-3 gap-1 pt-2 border-t border-[#141e2b] text-center">
+                <div class="p-1 rounded bg-[#0c131d] border border-cyan-500/30">
+                  <div id="qc-rhythm" class="text-sm font-black text-cyan-300">98</div>
+                  <div class="text-[8px] text-[#7f93ad]">RITMO</div>
+                </div>
+                <div class="p-1 rounded bg-[#0c131d] border border-emerald-500/30">
+                  <div id="qc-sync" class="text-sm font-black text-emerald-300">94</div>
+                  <div class="text-[8px] text-[#7f93ad]">SYNC</div>
+                </div>
+                <div class="p-1 rounded bg-[#0c131d] border border-amber-500/30">
+                  <div id="qc-total" class="text-sm font-black text-amber-300">96</div>
+                  <div class="text-[8px] text-[#7f93ad]">QC</div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- PAINEL 2: BATCH MATRIX (CRIAÇÃO E CLONAGEM DE VÍDEOS EM MASSA!) -->
+      <div role="tabpanel" id="panel-batch" aria-labelledby="tab-batch" hidden>
+        <div class="panel-box p-3 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="batch-caption" class="text-sm font-bold text-white m-0">Matriz de Produção e Clonagem em Massa (Full HD 1080×1920)</h2>
+              <p class="text-xs text-[#7f93ad] m-0">Cada linha gera 1 vídeo completo clonando os cortes do Blueprint escolhido com a Foto Real e Música selecionadas.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button id="btn-lipsync-preview" type="button" class="px-2.5 py-1.5 rounded bg-[#152030] border border-emerald-500/50 text-emerald-200 text-xs font-semibold cursor-pointer" title="Alinha sílabas e vogais PT-BR no áudio via Silero VAD">🗣 Alinhar Lip-Sync PT</button>
+              <button id="btn-export-edl" type="button" class="px-2.5 py-1.5 rounded bg-[#152030] border border-amber-500/50 text-amber-200 text-xs font-semibold cursor-pointer" title="Exporta EDL Vollare v1.0 validada p/ Cinelume / Viralume / Super Motor">📤 Exportar EDL Vollare</button>
+              <button id="btn-add-row" type="button" class="px-2.5 py-1.5 rounded bg-[#152030] border border-[#2c4059] text-xs font-semibold cursor-pointer">+ Linha</button>
+              <button id="btn-gen-5" type="button" class="px-2.5 py-1.5 rounded bg-[#152030] border border-cyan-500/50 text-cyan-200 text-xs font-semibold cursor-pointer">+ Gerar 5 Variações</button>
+              <button id="btn-run-batch" type="button" class="px-3.5 py-1.5 rounded bg-cyan-400 text-slate-950 text-xs font-black cursor-pointer">🚀 DISPARAR LOTE NA FILA</button>
+            </div>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="batch-caption" class="table-wrapper">
+            <table class="batch-table">
+              <thead>
+                <tr>
+                  <th scope="col">ID Vídeo</th>
+                  <th scope="col">Motor Vollare</th>
+                  <th scope="col">Blueprint Ref</th>
+                  <th scope="col">Foto Real / Cast</th>
+                  <th scope="col">Áudio</th>
+                  <th scope="col">Título na Placa</th>
+                  <th scope="col">Letras (separe c/ |)</th>
+                  <th scope="col">Performance</th>
+                  <th scope="col">Seg</th>
+                  <th scope="col">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="batch-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAINEL 3: CLONE INGEST (ENGENHARIA REVERSA DE NOVOS VÍDEOS VIRAIS) -->
+      <div role="tabpanel" id="panel-clone" aria-labelledby="tab-clone" hidden>
+        <div class="panel-box p-4 space-y-3">
+          <h2 class="text-sm font-bold text-white m-0">Clonar Novo Vídeo de Referência (`rea-video` Forensics)</h2>
+          <p class="text-xs text-[#7f93ad] m-0">Escolha um vídeo já enviado para <code class="text-cyan-300">inbox/</code> (ou envie um novo MP4 no botão <strong class="text-white">+ MÍDIA</strong> à esquerda) para extrair automaticamente todos os planos, cortes por quadro, BPM e storyboard como um novo Blueprint de clonagem.</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+            <div class="sm:col-span-2">
+              <label for="sel-inbox-video" class="block text-xs font-semibold mb-1">Vídeo em `inbox/`</label>
+              <select id="sel-inbox-video" name="inbox_video" class="w-full px-2.5 py-2 rounded bg-[#111923] border border-[#24364d] text-xs font-mono text-white"></select>
+            </div>
+            <div>
+              <label for="inp-clone-slug" class="block text-xs font-semibold mb-1">Nome do Blueprint</label>
+              <input id="inp-clone-slug" name="clone_slug" type="text" placeholder="ex: comercial_viral_02" class="w-full px-2.5 py-2 rounded bg-[#111923] border border-[#24364d] text-xs font-mono text-white" />
+            </div>
+          </div>
+
+          <div class="pt-1 flex flex-wrap items-center gap-2">
+            <button id="btn-start-decompose" type="button" class="px-4 py-2 rounded bg-amber-500 text-slate-950 font-black text-xs cursor-pointer">
+              🔍 EXTRAIR DNA &amp; CRIAR BLUEPRINT (rea-video)
+            </button>
+            <button id="btn-rvm-cutout" type="button" class="px-3.5 py-2 rounded bg-emerald-500 text-slate-950 font-black text-xs cursor-pointer" title="Recorta pessoa do vídeo via RVM ONNX GPU e gera Identity Lock">
+              ✂ RVM GPU: Vídeo → Boneco Alpha
+            </button>
+            <a id="link-open-report" href="/files/out/abandadepapel/report.html" target="_blank" rel="noopener" class="px-3 py-2 rounded bg-[#152030] border border-[#2c4059] text-cyan-300 font-semibold text-xs no-underline">
+              📄 Abrir Relatório Forense Atual
+            </a>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- COLUNA DIREITA (3 cols): REFERENCE VIEWER + COLOR WHEELS + AUDIO BUS -->
+    <section class="lg:col-span-3 flex flex-col gap-2 min-h-0">
+
+      <!-- REFERENCE VIEWER (IDENTITY SHEET / STORYBOARD) -->
+      <div class="panel-box flex flex-col">
+        <div class="panel-hdr">
+          <span class="flex items-center gap-1.5"><span class="text-cyan-400">◆</span> REFERENCE VIEWER</span>
+          <span id="ref-viewer-tag" class="font-mono text-[10px] text-amber-300">IDENTITY SHEET</span>
+        </div>
+        <div class="p-2 flex flex-col items-center">
+          <img id="ref-viewer-img" src="/files/out/abandadepapel/storyboard.jpg" alt="Folha de referência ativa" class="w-full h-[158px] object-cover rounded border border-[#1d2939] bg-black" />
+          <div class="w-full flex items-center justify-between text-[10px] font-mono text-[#7f93ad] mt-1.5">
+            <span id="ref-viewer-name" class="truncate">storyboard.jpg</span>
+            <a href="/files/examples/estudio_papercraft_pro.html" target="_blank" rel="noopener" class="text-cyan-300 font-semibold no-underline">Abrir Palco 2.5D ↗</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLOR · PRIMARY WHEELS & PAPER LOOK -->
+      <div class="panel-box">
+        <div class="panel-hdr">
+          <span class="flex items-center gap-1.5"><span class="text-cyan-400">◆</span> COLOR &amp; PAPER LOOK</span>
+          <span class="font-mono text-[10px] text-[#7f93ad]">CANSON 300G</span>
+        </div>
+        <div class="p-2.5 flex items-center justify-around text-center font-mono text-[10px]">
+          <div class="flex flex-col items-center gap-1">
+            <div class="color-wheel"></div>
+            <span class="text-[#7f93ad]">LIFT</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <div class="color-wheel"></div>
+            <span class="text-[#7f93ad]">GAMMA</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <div class="color-wheel"></div>
+            <span class="text-[#7f93ad]">GAIN</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- AUDIO · MASTER BUS SPECTRUM -->
+      <div class="panel-box flex-1 flex flex-col justify-between">
+        <div class="panel-hdr">
+          <span class="flex items-center gap-1.5"><span class="text-emerald-400">◆</span> AUDIO · MASTER BUS</span>
+          <span class="font-mono text-[10px] text-[#7f93ad]">48 kHz · -14 LUFS</span>
+        </div>
+        <div class="p-2.5 flex flex-col gap-2">
+          <canvas id="scope-audio" width="240" height="72" class="w-full h-[70px] rounded bg-[#05080c] border border-[#141e2b]"></canvas>
+          <div class="flex items-center justify-between font-mono text-xs">
+            <span class="text-emerald-400 font-bold">TARGET -14.0 LUFS</span>
+            <span class="text-[#7f93ad]">TRUE PEAK -1.2 dB</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- DOCK INFERIOR: MASTER TIMELINE MULTI-PISTA (V3 FX · V2 REFS · V1 SHOTS)-->
+  <!-- ===================================================================== -->
+  <footer class="bg-[#090d13] border-t border-[#1d2939] p-2 shrink-0">
+    <div class="flex items-center justify-between text-[10px] font-mono text-[#7f93ad] mb-1.5 px-1">
+      <span class="font-bold text-slate-200">◆ TIMELINE · MASTER SEQUENCE (CLONADA DO REA-VIDEO)</span>
+      <span id="tl-summary">16 SHOTS · 40.0s · CLIQUE EM QUALQUER PLANO PARA SALTAR</span>
+    </div>
+
+    <div class="space-y-1 font-mono text-[9px] relative">
+      <!-- Pista V3: Arco de Luz & FX -->
+      <div class="flex items-center gap-1.5">
+        <span class="w-16 shrink-0 text-amber-300 font-bold">V3 LOOK/FX</span>
+        <div class="flex-1 h-4 rounded bg-[#0e1520] border border-[#1d2939] flex overflow-hidden">
+          <div class="w-[34%] bg-amber-500/20 border-r border-amber-500/40 px-1.5 flex items-center text-amber-200">DIA NUBLADO · CANSON</div>
+          <div class="w-[31%] bg-orange-500/20 border-r border-orange-500/40 px-1.5 flex items-center text-orange-200">PÔR DO SOL · OKLAB</div>
+          <div class="w-[35%] bg-purple-500/20 px-1.5 flex items-center text-purple-200">ANOITECER + BOKEH</div>
+        </div>
+      </div>
+
+      <!-- Pista V2: Trava de Identidade (Identity Refs) -->
+      <div class="flex items-center gap-1.5">
+        <span class="w-16 shrink-0 text-indigo-300 font-bold">V2 ID LOCK</span>
+        <div id="tl-v2-refs" class="flex-1 h-4 rounded bg-[#0e1520] border border-[#1d2939] flex overflow-hidden"></div>
+      </div>
+
+      <!-- Pista V1: Tira de Miniaturas dos Planos (Filmstrip) -->
+      <div class="flex items-center gap-1.5">
+        <span class="w-16 shrink-0 text-cyan-300 font-bold">V1 PICTURE</span>
+        <div id="tl-v1-shots" class="flex-1 h-11 rounded bg-[#0e1520] border border-[#1d2939] flex overflow-hidden relative"></div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const FALLBACK_STATE = {
+        telemetry: { ram_pct: 68, ram_free_gb: 5.1, ram_total_gb: 16.0, workers_active: 0, workers_max: 2, chrome_1080p: true, rea_video: true, vollare_qa: true, papercraft_lib: true, som_lib: true, vollare_motores: 22 },
+        engines: [
+          { id: 'papercraft_cdp', label: 'Papercraft 2.5D CDP (12fps)' },
+          { id: 'desenho_tinta_retro', label: 'Vollare Tinta & Pino (FK)' },
+          { id: 'clone_impacto', label: 'Clone Impacto (Fast Cuts)' },
+          { id: 'vox_colagem', label: 'Vox Colagem Editorial' }
+        ],
+        blueprints: [{
+          id: 'abandadepapel',
+          title: 'ABANDADEPAPEL',
+          duration: 40.0,
+          bpm: 145.6,
+          key: 'A minor',
+          shots_count: 16,
+          storyboard_url: '',
+          report_url: '',
+          ref_video_url: '',
+          shots: Array.from({ length: 16 }, (_, i) => ({
+            index: i + 1,
+            start: i * 2.5,
+            end: (i + 1) * 2.5,
+            duration: 2.5,
+            label: 'anim_2d',
+            thumb: ''
+          }))
+        }],
+        media: [],
+        jobs: []
+      };
+
+      const app = {
+        data: FALLBACK_STATE,
+        activeBpId: 'abandadepapel',
+        mediaFilter: 'all',
+        compareMode: false,
+        selectedPhotoRel: 'out/abandadepapel/shots/shot_002.jpg',
+        selectedAudioRel: 'inbox/abandadepapel_DgPaoHTljh7.mp4',
+        batchRows: [
+          { id: 'clone_001', motor: 'papercraft_cdp', blueprint: 'abandadepapel', photo: 'out/abandadepapel/shots/shot_002.jpg', audio: 'inbox/abandadepapel_DgPaoHTljh7.mp4', title: 'Clone Show #01', lyrics: 'Que o nosso amor viva | Minha dádiva', instrument: 'acoustic', duration: 6 },
+          { id: 'clone_002', motor: 'desenho_tinta_retro', blueprint: 'abandadepapel', photo: 'out/abandadepapel/shots/shot_012.jpg', audio: 'inbox/abandadepapel_DgPaoHTljh7.mp4', title: 'Clone Solo #02', lyrics: 'Palavras, palavras | Ao vento!', instrument: 'solo', duration: 6 }
+        ]
+      };
+
+      const el = (id) => document.getElementById(id);
+
+      // =====================================================================
+      // ABAS ACESSÍVEIS DO TOPO (EDIT / BATCH / CLONE)
+      // =====================================================================
+      const tabs = [el('tab-edit'), el('tab-batch'), el('tab-clone')];
+      const panels = [el('panel-edit'), el('panel-batch'), el('panel-clone')];
+      function switchTab(targetTab, focusIt = false) {
+        tabs.forEach((t, i) => {
+          const on = t === targetTab;
+          t.setAttribute('aria-selected', String(on));
+          t.tabIndex = on ? 0 : -1;
+          panels[i].hidden = !on;
+        });
+        if (focusIt) targetTab.focus();
+      }
+      tabs.forEach((t, idx) => {
+        t.addEventListener('click', () => switchTab(t));
+        t.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const next = (idx + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+            switchTab(tabs[next], true);
+          }
+        });
+      });
+
+      document.querySelectorAll('.dag-node').forEach((node) => {
+        node.addEventListener('click', () => {
+          document.querySelectorAll('.dag-node').forEach((n) => n.classList.remove('active'));
+          node.classList.add('active');
+          const dest = node.dataset.node;
+          if (dest === 'batch') switchTab(el('tab-batch'));
+          else if (dest === 'clone') switchTab(el('tab-clone'));
+          else switchTab(el('tab-edit'));
+        });
+      });
+
+      // =====================================================================
+      // RENDERIZAÇÃO DE ESTADO (BLUEPRINTS, MEDIA POOL, FILA, TIMELINE)
+      // =====================================================================
+      function activeBlueprint() {
+        return app.data.blueprints.find((b) => b.id === app.activeBpId) || app.data.blueprints[0] || FALLBACK_STATE.blueprints[0];
+      }
+
+      function renderHeaderAndSelectors() {
+        const t = app.data.telemetry || {};
+        el('tel-ram').textContent = `${t.ram_pct || 0}% (${t.ram_free_gb || 0}G livres)`;
+        el('prog-ram').value = t.ram_pct || 0;
+        el('worker-pool-lbl').textContent = `WORKERS ${t.workers_active || 0}/${t.workers_max || 2}`;
+
+        const selBp = el('sel-blueprint');
+        const prev = selBp.value || app.activeBpId;
+        selBp.innerHTML = app.data.blueprints.map((b) =>
+          `<option value="${b.id}">${b.title} · ${b.shots_count} SHOTS · ${b.bpm} BPM</option>`
+        ).join('');
+        if (app.data.blueprints.some((b) => b.id === prev)) selBp.value = prev;
+        app.activeBpId = selBp.value;
+
+        const bp = activeBlueprint();
+        if (bp) {
+          el('dag-shots-lbl').textContent = `${bp.shots_count} shots · ${bp.bpm} BPM`;
+          el('tl-summary').textContent = `${bp.shots_count} SHOTS · ${bp.duration}s · ${bp.bpm} BPM (${bp.key})`;
+          if (bp.report_url) el('link-open-report').href = bp.report_url;
+        }
+
+        const inboxVideos = app.data.media.filter((m) => m.category === 'ref_video');
+        el('sel-inbox-video').innerHTML = inboxVideos.length
+          ? inboxVideos.map((v) => `<option value="${v.rel}">${v.name}</option>`).join('')
+          : '<option value="">Envie um MP4 em + MÍDIA primeiro</option>';
+      }
+
+      function renderMediaPool() {
+        const list = app.data.media.filter((m) => {
+          if (app.mediaFilter === 'vollare') return m.source === 'vollare';
+          if (app.mediaFilter === 'cast') return m.category === 'cast_locked' || m.category === 'photo' || m.category === 'vollare_cast' || m.category === 'vollare_stage';
+          if (app.mediaFilter === 'ref') return m.category === 'ref_video' || m.category === 'audio' || m.category === 'vollare_audio';
+          if (app.mediaFilter === 'render') return m.category === 'render';
+          return true;
+        });
+        el('media-count').textContent = `${list.length} ITEMS`;
+
+        const grid = el('mediapool-grid');
+        grid.innerHTML = list.map((m) => {
+          const isImg = m.category === 'cast_locked' || m.category === 'photo' || m.category === 'vollare_cast' || m.category === 'vollare_stage';
+          const isVid = m.category === 'render' || m.category === 'ref_video';
+          const badge = m.source === 'vollare'
+            ? '<span class="absolute top-1 right-1 px-1 py-0.2 rounded bg-amber-400 text-slate-950 font-black text-[8px]">VOLLARE</span>'
+            : (m.locked ? '<span class="absolute top-1 right-1 px-1 py-0.2 rounded bg-emerald-500/90 text-slate-950 font-black text-[8px]">LOCKED ✓</span>' : '');
+          const thumbHtml = isImg
+            ? `<img src="${m.url}" alt="${m.name}" class="w-full h-16 object-cover bg-black rounded-t"/>`
+            : `<div class="w-full h-16 bg-[#070b10] rounded-t flex items-center justify-center font-mono text-[10px] text-cyan-300">${isVid ? '▶ MP4' : '♪ SOM'}</div>`;
+          return `
+            <button type="button" data-rel="${m.rel}" data-url="${m.url}" data-cat="${m.category}" data-name="${m.name}"
+              class="media-card relative text-left rounded bg-[#111923] border border-[#223247] hover:border-cyan-400 overflow-hidden cursor-pointer p-0">
+              ${badge}
+              ${thumbHtml}
+              <div class="p-1 text-[9px] font-mono truncate text-slate-300">${m.name}</div>
+            </button>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('.media-card').forEach((card) => {
+          card.addEventListener('click', () => {
+            const { rel, url, cat, name } = card.dataset;
+            if (cat === 'cast_locked' || cat === 'photo' || cat === 'vollare_cast' || cat === 'vollare_stage') {
+              app.selectedPhotoRel = rel;
+              el('ref-viewer-img').src = url;
+              el('ref-viewer-name').textContent = name;
+              el('ref-viewer-tag').textContent = cat.startsWith('vollare') ? 'VOLLARE LIB ✓' : (cat === 'cast_locked' ? 'IDENTITY LOCKED ✓' : 'RAW PHOTO');
+              el('status-text').textContent = `CAST ATIVO: ${name.slice(0, 16)}`;
+            } else if (cat === 'render' || cat === 'ref_video') {
+              const v = el('vid-main');
+              v.src = url;
+              v.play().catch(() => {});
+              switchTab(el('tab-edit'));
+            } else if (cat === 'audio' || cat === 'vollare_audio') {
+              app.selectedAudioRel = rel;
+              el('status-text').textContent = `SOM VOLLARE: ${name.slice(0, 16)}`;
+            }
+          });
+        });
+      }
+
+      function renderJobsQueue() {
+        const box = el('jobs-list');
+        if (!app.data.jobs.length) {
+          box.innerHTML = '<div class="text-[#7f93ad] font-mono text-[11px] py-4 text-center">Fila pronta — dispare um Render 1080p ou Lote em Massa.</div>';
+          return;
+        }
+        box.innerHTML = app.data.jobs.map((j) => {
+          const color = j.status === 'done' ? 'text-emerald-300' : (j.status === 'failed' ? 'text-rose-400' : 'text-cyan-300');
+          const openBtn = (j.status === 'done' && j.output_rel && j.output_rel.endsWith('.mp4'))
+            ? `<button type="button" data-mp4="/files/${j.output_rel}" class="job-play-btn px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-[9px] font-bold cursor-pointer">▶ Ver no Monitor</button>`
+            : `<span class="font-mono text-[10px] ${color}">${j.status.toUpperCase()} ${j.qc_score ? '· QC ' + j.qc_score : ''}</span>`;
+          const progAttr = j.status === 'queued' ? '' : `value="${j.progress}"`;
+          return `
+            <div class="p-2 rounded bg-[#101824] border border-[#1e2c3f] space-y-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-mono font-bold text-[10px] text-white truncate">#${j.id} ${j.name}</span>
+                ${openBtn}
+              </div>
+              <progress max="100" ${progAttr} aria-label="Progresso de ${j.name}"></progress>
+              <div class="text-[9px] font-mono text-[#7f93ad] truncate">${j.detail || ''}</div>
+            </div>
+          `;
+        }).join('');
+
+        box.querySelectorAll('.job-play-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            const v = el('vid-main');
+            v.src = b.dataset.mp4;
+            v.play().catch(() => {});
+            const bp = activeBlueprint();
+            if (bp && bp.ref_video_url) {
+              el('vid-ref').src = bp.ref_video_url;
+            }
+            switchTab(el('tab-edit'));
+          });
+        });
+      }
+
+      function renderTimeline() {
+        const bp = activeBlueprint();
+        if (!bp) return;
+        const total = Math.max(1, bp.duration);
+
+        el('tl-v2-refs').innerHTML = bp.shots.map((s) => {
+          const w = ((s.end - s.start) / total) * 100;
+          return `<div style="width:${w}%" class="h-full bg-indigo-500/20 border-r border-indigo-400/30 px-1 truncate flex items-center text-indigo-200">CAST #01</div>`;
+        }).join('');
+
+        const v1 = el('tl-v1-shots');
+        v1.innerHTML = bp.shots.map((s) => {
+          const w = ((s.end - s.start) / total) * 100;
+          const bg = s.thumb ? `background-image:url('${s.thumb}');background-size:cover;background-position:center;` : '';
+          return `
+            <button type="button" data-start="${s.start}" data-idx="${s.index}" style="width:${w}%;${bg}"
+              class="tl-shot-btn h-full border-r border-cyan-300/30 bg-[#162233] hover:brightness-125 flex items-end p-0.5 text-left cursor-pointer">
+              <span class="px-1 rounded bg-black/75 text-white text-[8px]">#${s.index}</span>
+            </button>
+          `;
+        }).join('') + '<div id="tl-playhead" class="absolute top-0 bottom-0 w-[2px] bg-cyan-300 pointer-events-none"></div>';
+
+        v1.querySelectorAll('.tl-shot-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const t = Number(btn.dataset.start || 0);
+            const vm = el('vid-main'), vr = el('vid-ref');
+            if (vm.duration) vm.currentTime = Math.min(vm.duration - 0.05, t);
+            if (vr.duration) vr.currentTime = Math.min(vr.duration - 0.05, t);
+            el('pgm-shot-tag').textContent = `SH ${String(btn.dataset.idx).padStart(2, '0')}`;
+          });
+        });
+      }
+
+      // =====================================================================
+      // MATRIZ DE LOTE EM MASSA (TABELA INTERATIVA)
+      // =====================================================================
+      function renderBatchTable() {
+        const photos = app.data.media.filter((m) => m.category === 'cast_locked' || m.category === 'photo' || m.category === 'vollare_cast');
+        const audios = app.data.media.filter((m) => m.category === 'ref_video' || m.category === 'audio' || m.category === 'vollare_audio');
+        const engines = app.data.engines || FALLBACK_STATE.engines;
+
+        const tbody = el('batch-tbody');
+        tbody.innerHTML = app.batchRows.map((row, idx) => {
+          const engOpts = engines.map((e) => `<option value="${e.id}" ${e.id === (row.motor || 'papercraft_cdp') ? 'selected' : ''}>${e.label}</option>`).join('');
+          const bpOpts = app.data.blueprints.map((b) => `<option value="${b.id}" ${b.id === row.blueprint ? 'selected' : ''}>${b.id}</option>`).join('');
+          const pOpts = photos.length
+            ? photos.map((p) => `<option value="${p.rel}" ${p.rel === row.photo ? 'selected' : ''}>${p.name}</option>`).join('')
+            : `<option value="${row.photo}">${row.photo.split('/').pop()}</option>`;
+          const aOpts = `<option value="">Groove 146 BPM</option>` + audios.map((a) =>
+            `<option value="${a.rel}" ${a.rel === row.audio ? 'selected' : ''}>${a.name}</option>`
+          ).join('');
+
+          return `
+            <tr data-ridx="${idx}">
+              <th scope="row"><input type="text" data-field="id" value="${row.id}" aria-label="ID do vídeo ${idx + 1}" class="w-24 px-1.5 py-1 rounded bg-[#090d13] border border-[#24364d] text-cyan-300 font-mono text-xs"/></th>
+              <td><select data-field="motor" aria-label="Motor Vollare da linha ${idx + 1}" class="w-40 px-1.5 py-1 rounded bg-[#090d13] border border-amber-500/40 text-amber-200 text-xs">${engOpts}</select></td>
+              <td><select data-field="blueprint" aria-label="Blueprint da linha ${idx + 1}" class="px-1.5 py-1 rounded bg-[#090d13] border border-[#24364d] text-xs">${bpOpts}</select></td>
+              <td><select data-field="photo" aria-label="Foto da linha ${idx + 1}" class="w-36 px-1.5 py-1 rounded bg-[#090d13] border border-[#24364d] text-xs">${pOpts}</select></td>
+              <td><select data-field="audio" aria-label="Áudio da linha ${idx + 1}" class="w-36 px-1.5 py-1 rounded bg-[#090d13] border border-[#24364d] text-xs">${aOpts}</select></td>
+              <td><input type="text" data-field="title" value="${row.title}" aria-label="Título da linha ${idx + 1}" class="w-36 px-1.5 py-1 rounded bg-[#090d13] border border-[#24364d] text-xs"/></td>
+              <td><input type="text" data-field="lyrics" value="${row.lyrics}" aria-label="Letras da linha ${idx + 1}" class="w-48 px-1.5 py-1 rounded bg-[#090d13] border border-[#24364d] text-xs"/></td>
+              <td>
+                <select data-field="instrument" aria-label="Instrumento da linha ${idx + 1}" class="px-1.5 py-1 rounded bg-[#090d13] border border-[#24364d] text-xs">
+                  <option value="acoustic" ${row.instrument === 'acoustic' ? 'selected' : ''}>Violão</option>
+                  <option value="electric" ${row.instrument === 'electric' ? 'selected' : ''}>Guitarra</option>
+                  <option value="solo" ${row.instrument === 'solo' ? 'selected' : ''}>Solo Dança</option>
+                </select>
+              </td>
+              <td><input type="number" data-field="duration" min="3" max="60" value="${row.duration}" aria-label="Duração em segundos da linha ${idx + 1}" class="w-14 px-1.5 py-1 rounded bg-[#090d13] border border-[#24364d] text-xs font-mono"/></td>
+              <td><button type="button" data-del="${idx}" class="px-2 py-1 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs cursor-pointer">✕</button></td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('input, select').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            const tr = e.target.closest('tr');
+            const rIdx = Number(tr.dataset.ridx);
+            const f = e.target.dataset.field;
+            app.batchRows[rIdx][f] = f === 'duration' ? Number(e.target.value) : e.target.value;
+          });
+        });
+        tbody.querySelectorAll('[data-del]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            app.batchRows.splice(Number(btn.dataset.del), 1);
+            renderBatchTable();
+          });
+        });
+      }
+
+      // =====================================================================
+      // SCOPES DE VÍDEO REAIS EM CANVAS (LÊ PIXELS DO PLAYER AO VIVO!)
+      // =====================================================================
+      const sampCanvas = document.createElement('canvas');
+      sampCanvas.width = 64; sampCanvas.height = 64;
+      const sampCtx = sampCanvas.getContext('2d', { willReadFrequently: true });
+
+      function drawLiveScopes() {
+        const vid = el('vid-main');
+        const cVec = el('scope-vector').getContext('2d');
+        const cPar = el('scope-parade').getContext('2d');
+        const cLum = el('scope-luma').getContext('2d');
+        const cAud = el('scope-audio').getContext('2d');
+
+        cVec.fillStyle = '#05080c'; cVec.fillRect(0, 0, 150, 104);
+        cVec.strokeStyle = '#182638';
+        cVec.beginPath(); cVec.arc(75, 52, 42, 0, Math.PI * 2); cVec.stroke();
+        cVec.beginPath(); cVec.moveTo(75, 6); cVec.lineTo(75, 98); cVec.moveTo(29, 52); cVec.lineTo(121, 52); cVec.stroke();
+
+        cPar.fillStyle = '#05080c'; cPar.fillRect(0, 0, 150, 84);
+        cLum.fillStyle = '#05080c'; cLum.fillRect(0, 0, 150, 76);
+
+        if (vid.readyState >= 2 && vid.videoWidth > 0) {
+          try {
+            sampCtx.drawImage(vid, 0, 0, 64, 64);
+            const px = sampCtx.getImageData(0, 0, 64, 64).data;
+            for (let i = 0; i < px.length; i += 8) {
+              const r = px[i], g = px[i + 1], b = px[i + 2];
+              const y = 0.299 * r + 0.587 * g + 0.114 * b;
+              const cb = (b - y) * 0.36;
+              const cr = (r - y) * 0.36;
+
+              // Vectorscope
+              cVec.fillStyle = 'rgba(34, 211, 238, 0.38)';
+              cVec.fillRect(75 + cb * 0.45, 52 - cr * 0.45, 1.6, 1.6);
+
+              // RGB Parade & Luma Waveform
+              const colX = ((i / 4) % 64) / 64;
+              cPar.fillStyle = 'rgba(244,63,94,0.35)';
+              cPar.fillRect(colX * 48, 82 - (r / 255) * 76, 1.3, 1.3);
+              cPar.fillStyle = 'rgba(16,185,129,0.35)';
+              cPar.fillRect(50 + colX * 48, 82 - (g / 255) * 76, 1.3, 1.3);
+              cPar.fillStyle = 'rgba(59,130,246,0.4)';
+              cPar.fillRect(100 + colX * 48, 82 - (b / 255) * 76, 1.3, 1.3);
+
+              cLum.fillStyle = 'rgba(125, 211, 252, 0.32)';
+              cLum.fillRect(colX * 148, 74 - (y / 255) * 68, 1.4, 1.4);
+            }
+          } catch {}
+
+          // Timecode + Playhead sync
+          const t = vid.currentTime || 0;
+          const s = Math.floor(t % 60), m = Math.floor((t / 60) % 60), f = Math.floor((t * 24) % 24);
+          el('pgm-tc').textContent = `PGM 00:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}:${String(f).padStart(2, '0')}`;
+          const bp = activeBlueprint();
+          const ph = el('tl-playhead');
+          if (bp && ph) ph.style.left = `${Math.min(100, (t / Math.max(1, bp.duration)) * 100)}%`;
+
+          if (app.compareMode) {
+            const vr = el('vid-ref');
+            if (vr.readyState >= 2 && Math.abs(vr.currentTime - t) > 0.25) vr.currentTime = t;
+          }
+        }
+
+        // Audio Master Bus visualizador
+        cAud.fillStyle = '#05080c'; cAud.fillRect(0, 0, 240, 72);
+        const playing = !vid.paused && vid.readyState >= 2;
+        const now = performance.now() / 180;
+        for (let b = 0; b < 32; b++) {
+          const h = playing ? (14 + Math.abs(Math.sin(now + b * 0.45)) * 48 * (1 - b / 44)) : 6;
+          cAud.fillStyle = b < 8 ? '#22d3ee' : (b < 24 ? '#38bdf8' : '#818cf8');
+          cAud.fillRect(4 + b * 7.3, 68 - h, 5, h);
+        }
+      }
+      setInterval(drawLiveScopes, 90);
+
+      // =====================================================================
+      // COMUNICAÇÃO COM O SERVIDOR LOCAL (`studio_server.py`)
+      // =====================================================================
+      let firstLoad = true;
+      async function pollState() {
+        try {
+          const res = await fetch('/api/state');
+          if (!res.ok) return;
+          app.data = await res.json();
+          renderHeaderAndSelectors();
+          renderMediaPool();
+          renderJobsQueue();
+          if (firstLoad) {
+            firstLoad = false;
+            renderTimeline();
+            renderBatchTable();
+            const latestRender = app.data.media.find((m) => m.category === 'render');
+            const bp = activeBlueprint();
+            if (latestRender) el('vid-main').src = latestRender.url;
+            else if (bp && bp.ref_video_url) el('vid-main').src = bp.ref_video_url;
+            if (bp && bp.ref_video_url) el('vid-ref').src = bp.ref_video_url;
+          }
+        } catch {
+          // Modo standalone offline: mantém dados pré-carregados
+          if (firstLoad) {
+            firstLoad = false;
+            renderHeaderAndSelectors();
+            renderTimeline();
+            renderBatchTable();
+          }
+        }
+      }
+
+      async function uploadFile(file, category) {
+        el('status-text').textContent = `ENVIANDO ${file.name.slice(0, 12)}...`;
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'X-Filename': encodeURIComponent(file.name), 'X-Category': category },
+          body: file
+        });
+        const out = await res.json();
+        if (out.ok) {
+          if (out.cutout_rel) app.selectedPhotoRel = out.cutout_rel;
+          el('status-text').textContent = category === 'photo' ? 'IDENTITY LOCK CRIADO ✓' : 'MÍDIA IMPORTADA ✓';
+          await pollState();
+          renderBatchTable();
+        }
+      }
+
+      el('inp-upload-photo').addEventListener('change', (e) => {
+        if (e.target.files[0]) uploadFile(e.target.files[0], 'photo');
+      });
+      el('inp-upload-media').addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        uploadFile(f, f.type.startsWith('audio') ? 'audio' : 'video');
+      });
+
+      document.querySelectorAll('.mfilter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          app.mediaFilter = btn.dataset.mfilter;
+          document.querySelectorAll('.mfilter-btn').forEach((b) => {
+            const on = b === btn;
+            b.className = `mfilter-btn px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer ${on ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40' : 'bg-[#111923] text-[#7f93ad] border border-[#1d2939]'}`;
+          });
+          renderMediaPool();
+        });
+      });
+
+      el('sel-blueprint').addEventListener('change', (e) => {
+        app.activeBpId = e.target.value;
+        renderTimeline();
+      });
+
+      el('btn-view-single').addEventListener('click', () => {
+        app.compareMode = false;
+        el('ref-video-col').classList.add('hidden');
+        el('main-vid-label').classList.add('hidden');
+        el('btn-view-single').className = 'px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-[10px] font-bold cursor-pointer';
+        el('btn-view-compare').className = 'px-2 py-0.5 rounded bg-[#111923] border border-[#24364d] text-[#7f93ad] text-[10px] font-bold cursor-pointer';
+      });
+
+      el('btn-view-compare').addEventListener('click', () => {
+        app.compareMode = true;
+        el('ref-video-col').classList.remove('hidden');
+        el('ref-video-col').classList.add('flex');
+        el('main-vid-label').classList.remove('hidden');
+        el('btn-view-compare').className = 'px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-[10px] font-bold cursor-pointer';
+        el('btn-view-single').className = 'px-2 py-0.5 rounded bg-[#111923] border border-[#24364d] text-[#7f93ad] text-[10px] font-bold cursor-pointer';
+      });
+
+      el('btn-vid-play').addEventListener('click', () => {
+        const vm = el('vid-main'), vr = el('vid-ref');
+        if (vm.paused) {
+          vm.play().catch(() => {});
+          if (app.compareMode) vr.play().catch(() => {});
+          el('btn-vid-play').textContent = 'Pausar';
+        } else {
+          vm.pause(); vr.pause();
+          el('btn-vid-play').textContent = 'Tocar';
+        }
+      });
+
+      el('btn-vid-restart').addEventListener('click', () => {
+        el('vid-main').currentTime = 0;
+        el('vid-ref').currentTime = 0;
+      });
+
+      el('btn-quick-render').addEventListener('click', async () => {
+        el('status-text').textContent = 'ENFILEIRANDO 1080P...';
+        await fetch('/api/batch-run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            batch_name: 'quick_renders',
+            videos: [{
+              id: `quick_${Math.floor(Date.now() / 1000) % 10000}`,
+              blueprint: app.activeBpId,
+              photo: app.selectedPhotoRel,
+              audio: app.selectedAudioRel,
+              title: 'Clone Video Lab',
+              lyrics: 'Palavras ao vento | Render 1080p!',
+              instrument: 'acoustic',
+              duration: 5
+            }]
+          })
+        });
+        await pollState();
+      });
+
+      el('btn-lipsync-preview').addEventListener('click', async () => {
+        const first = app.batchRows[0] || {};
+        el('status-text').textContent = 'ALINHANDO VOGAIS PT-BR...';
+        const res = await fetch('/api/lipsync-align', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            audio_rel: first.audio || app.selectedAudioRel,
+            lyrics: first.lyrics || 'Palavras ao vento | Clonagem 1080p',
+            duration: first.duration || 6
+          })
+        });
+        const out = await res.json();
+        if (out.ok) {
+          el('status-text').textContent = `LIP-SYNC: ${out.words_count} PALAVRAS ✓`;
+        }
+      });
+
+      el('btn-rvm-cutout').addEventListener('click', async () => {
+        const videoRel = el('sel-inbox-video').value;
+        if (!videoRel) return;
+        el('status-text').textContent = 'RVM GPU RECORTANDO PESSOA...';
+        const res = await fetch('/api/rvm-cutout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ video_rel: videoRel })
+        });
+        const out = await res.json();
+        if (out.ok) {
+          app.selectedPhotoRel = out.cutout_rel;
+          el('ref-viewer-img').src = out.cutout_url;
+          el('ref-viewer-tag').textContent = `${out.engine.toUpperCase()} (${out.provider})`;
+          el('status-text').textContent = `BONECO RVM CRIADO (${out.provider}) ✓`;
+          await pollState();
+          renderBatchTable();
+        } else {
+          el('status-text').textContent = 'ERRO RVM';
+        }
+      });
+
+      el('btn-export-edl').addEventListener('click', async () => {
+        const first = app.batchRows[0] || {};
+        el('status-text').textContent = 'EXPORTANDO EDL VOLLARE...';
+        const res = await fetch('/api/export-edl', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            blueprint: app.activeBpId,
+            title: first.title || 'Clone Video Lab',
+            lyrics: first.lyrics || 'Palavras ao vento | Clonagem 1080p'
+          })
+        });
+        const out = await res.json();
+        if (out.ok) {
+          el('status-text').textContent = `EDL VALIDADA (${out.frames}f) ✓`;
+          window.open(out.edl_url, '_blank', 'noopener');
+        } else {
+          el('status-text').textContent = 'ERRO EDL';
+        }
+      });
+
+      el('btn-add-row').addEventListener('click', () => {
+        const n = app.batchRows.length + 1;
+        app.batchRows.push({
+          id: `clone_${String(n).padStart(3, '0')}`,
+          motor: 'papercraft_cdp',
+          blueprint: app.activeBpId,
+          photo: app.selectedPhotoRel,
+          audio: app.selectedAudioRel,
+          title: `Show Clone #${n}`,
+          lyrics: 'Verso 1 no ritmo | Refrão final!',
+          instrument: ['acoustic', 'electric', 'solo'][n % 3],
+          duration: 6
+        });
+        renderBatchTable();
+      });
+
+      el('btn-gen-5').addEventListener('click', () => {
+        const insts = ['acoustic', 'electric', 'solo'];
+        const motors = ['papercraft_cdp', 'desenho_tinta_retro', 'clone_impacto'];
+        for (let k = 0; k < 5; k++) {
+          const n = app.batchRows.length + 1;
+          app.batchRows.push({
+            id: `lote_${String(n).padStart(3, '0')}`,
+            motor: motors[k % motors.length],
+            blueprint: app.activeBpId,
+            photo: app.selectedPhotoRel,
+            audio: app.selectedAudioRel,
+            title: `Variação #${n}`,
+            lyrics: `Variação #${n} no compasso | Clone Video Lab!`,
+            instrument: insts[n % 3],
+            duration: 6
+          });
+        }
+        renderBatchTable();
+      });
+
+      el('btn-run-batch').addEventListener('click', async () => {
+        if (!app.batchRows.length) return;
+        el('status-text').textContent = `DISPARANDO ${app.batchRows.length} VÍDEOS...`;
+        await fetch('/api/batch-run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ batch_name: `lote_${Math.floor(Date.now() / 1000)}`, videos: app.batchRows })
+        });
+        await pollState();
+      });
+
+      el('btn-start-decompose').addEventListener('click', async () => {
+        const videoRel = el('sel-inbox-video').value;
+        const slug = el('inp-clone-slug').value.trim();
+        if (!videoRel) return;
+        await fetch('/api/clone-video', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ video_rel: videoRel, slug })
+        });
+        el('status-text').textContent = 'REA-VIDEO DECOMPOSE ATIVO...';
+        await pollState();
+      });
+
+      pollState();
+      setInterval(pollState, 2200);
+    })();
+  </script>
+</body>
+</html>

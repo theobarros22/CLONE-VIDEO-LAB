@@ -1,0 +1,1640 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Estúdio Papercraft Stop-Motion Pro v3</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .visually-hidden {
+      position: absolute;
+      clip-path: inset(50%);
+      overflow: hidden;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      border: 0;
+      white-space: nowrap;
+    }
+    .visually-hidden:focus-visible + .upload-btn {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    .stage-sky { --in-oklab: ; isolation: isolate; }
+    @supports (background: linear-gradient(in oklab, white, black)) {
+      .stage-sky { --in-oklab: in oklab; }
+    }
+    .viewport-pro {
+      width: 306px;
+      height: 544px;
+      perspective: 1100px;
+      overflow: hidden;
+      isolation: isolate;
+      position: relative;
+    }
+    /* Modo de renderização Headless Full HD 1080x1920! */
+    body.headless-1080 {
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      background: #000 !important;
+    }
+    body.headless-1080 #studio-chrome { display: none !important; }
+    body.headless-1080 #stage-shell {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 1080px !important;
+      height: 1920px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      border-radius: 0 !important;
+    }
+    body.headless-1080 .viewport-pro {
+      width: 1080px !important;
+      height: 1920px !important;
+      border-radius: 0 !important;
+      border: none !important;
+    }
+    body.headless-1080 #stage-scaler {
+      transform: scale(3.52941176) !important;
+      transform-origin: top left !important;
+    }
+    body.headless-1080 #monitor-hud,
+    body.headless-1080 #vu-panel { display: none !important; }
+
+    .diorama {
+      width: 306px;
+      height: 544px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    body.headless-1080 .diorama { transition: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      .diorama { transition-duration: 0.1s; }
+    }
+    .z-plane {
+      position: absolute;
+      inset: 0;
+      transform-style: preserve-3d;
+      transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+      pointer-events: none;
+    }
+    .diorama.exploded .z-plane {
+      outline: 1px dashed rgba(255, 248, 232, 0.6);
+      border-radius: 8px;
+      filter: none !important;
+    }
+    .z-tag {
+      position: absolute;
+      left: 8px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(18, 14, 12, 0.9);
+      color: #faf4e8;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .diorama.exploded .z-tag { opacity: 1; }
+
+    /* Sombras físicas calibradas por camada Z (Softbox topo-esquerdo 3800K) */
+    .cut-far { filter: drop-shadow(2px 3.5px 2.5px rgba(20, 12, 8, 0.38)); }
+    .cut-mid {
+      filter: drop-shadow(-1.2px -1.2px 0px rgba(252, 247, 238, 0.85))
+              drop-shadow(3px 5px 3px rgba(16, 10, 6, 0.48));
+    }
+    .cut-hero {
+      filter: drop-shadow(-1.5px -1.5px 0px #faf4e8)
+              drop-shadow(3.8px 6.5px 3.8px rgba(14, 8, 4, 0.56));
+    }
+    .cut-piece {
+      filter: drop-shadow(-0.8px -0.8px 0px rgba(252, 247, 238, 0.72))
+              drop-shadow(1.5px 2.4px 1.4px rgba(14, 8, 4, 0.4));
+    }
+    .banner-shadow {
+      filter: drop-shadow(3px 6px 4px rgba(14, 8, 4, 0.46));
+      transform-origin: 50% -24px;
+    }
+
+    .rustic-detail { opacity: 0; transition: opacity 0.2s ease; }
+    .mode-rustic .rustic-detail { opacity: 1; }
+
+    .dof-far { filter: blur(0.6px); }
+    .closeup-shot .dof-far { filter: blur(1.8px); }
+    .closeup-shot .dof-mid { filter: blur(0.95px); }
+    .dof-fg  { filter: blur(0.55px); }
+
+    .bokeh-light {
+      position: absolute;
+      border-radius: 9999px;
+      background: radial-gradient(circle, #fef9c3 0%, rgba(251, 191, 36, 0.62) 48%, transparent 74%);
+      transition: opacity 0.4s ease;
+    }
+
+    /* Abas acessíveis (modern-web-guidance `tabs`: sublinhado via border em ::after, nunca só cor) */
+    [role="tab"] {
+      position: relative;
+      flex: none;
+    }
+    [role="tab"][aria-selected="true"] {
+      color: var(--foreground);
+    }
+    [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--primary);
+    }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+  </style>
+  <style>
+    :root { --background:#13110f; --card:#1d1916; --card-border:#312b25; --border:#3b342d; --foreground:#f8f4ec; --muted-foreground:#a69c90; --primary:#dc2626; --primary-foreground:#ffffff; --code-foreground:#fca5a5; color-scheme: dark; }
+    @media (prefers-color-scheme: light) {
+      :root { --background:#f6f3ec; --card:#ffffff; --card-border:#e4ded2; --border:#d1c7b5; --foreground:#1c1917; --muted-foreground:#57534e; --primary:#b91c1c; --primary-foreground:#ffffff; --code-foreground:#b91c1c; color-scheme: light; }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-3 sm:p-4 m-0 select-none">
+
+  <!-- Filtros SVG Globais de Alta Precisão: Canson 300g + Papelão Ondulado + Textura de Feltro -->
+  <svg width="0" height="0" class="absolute pointer-events-none" aria-hidden="true">
+    <defs>
+      <filter id="pro-canson" x="0%" y="0%" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="4" seed="17" result="n"/>
+        <feDiffuseLighting in="n" lighting-color="#fffaf0" surfaceScale="1.45" result="lit">
+          <feDistantLight azimuth="222" elevation="56"/>
+        </feDiffuseLighting>
+        <feComponentTransfer in="lit">
+          <feFuncR type="linear" slope="0.96" intercept="0.04"/>
+          <feFuncG type="linear" slope="0.95" intercept="0.03"/>
+          <feFuncB type="linear" slope="0.93" intercept="0.02"/>
+        </feComponentTransfer>
+      </filter>
+      <pattern id="roof-corrugated" width="6" height="8" patternUnits="userSpaceOnUse">
+        <rect width="3" height="8" fill="rgba(0,0,0,0.16)"/>
+        <rect x="3" width="3" height="8" fill="rgba(255,250,240,0.12)"/>
+      </pattern>
+      <pattern id="wood-grain" width="24" height="6" patternUnits="userSpaceOnUse">
+        <path d="M0 3 Q6 1 12 3 T24 3" fill="none" stroke="rgba(65,32,12,0.18)" stroke-width="1"/>
+      </pattern>
+    </defs>
+  </svg>
+
+  <div class="max-w-[1060px] mx-auto space-y-3">
+
+    <!-- TOP BAR DO ESTÚDIO PROFISSIONAL -->
+    <header id="studio-chrome-top" class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-black text-xs">P3</span>
+        <div>
+          <h1 class="text-sm font-bold leading-tight">Estúdio Papercraft Stop-Motion Pro</h1>
+          <p id="live-status" role="status" aria-live="polite" class="text-xs text-[var(--muted-foreground)] leading-tight">Motor 2.5D Canson 300g · 12 fps em dois · Sincronia FFT ativa</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button id="btn-safezone" type="button" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+          Guias 9:16
+        </button>
+        <button id="btn-explode" type="button" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-semibold cursor-pointer">
+          Camadas 3D
+        </button>
+        <button id="btn-export-yaml" type="button" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-semibold cursor-pointer">
+          💾 Salvar Job p/ Lote
+        </button>
+        <button id="btn-render-cmd" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-bold cursor-pointer">
+          🎬 Comando Render 1080p
+        </button>
+      </div>
+    </header>
+
+    <!-- ÁREA CENTRAL: MONITOR 9:16 + VU METERS (ESQUERDA) | INSPETOR EM ABAS (DIREITA) -->
+    <div class="flex flex-col md:flex-row gap-3.5 items-start">
+
+      <!-- MONITOR DE PALCO + MEDIDORES VU -->
+      <div id="stage-shell" class="shrink-0 flex items-stretch gap-2 p-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] mx-auto md:mx-0">
+        <div id="viewport" class="viewport-pro mode-rustic rounded-lg border border-[var(--border)] bg-[#181310] shadow-inner">
+          <div id="stage-scaler">
+            <div id="diorama" class="diorama">
+
+              <!-- Z0: CICLORAMA DE ESTÚDIO + MESA DE MAQUETE + FEIXE SOFTBOX -->
+              <div id="plane-z0" class="z-plane stage-sky rounded-lg overflow-hidden">
+                <div id="sky-bg" class="absolute inset-x-0 top-0 h-[358px] transition-all duration-500"></div>
+                <div class="absolute inset-x-0 bottom-0 h-[194px]" style="background: radial-gradient(ellipse at 40% 14%, #b5ab9d 0%, #82786c 64%, #4b443c 100%); border-top: 2.5px solid #261f1b;"></div>
+                <div id="lamp-glow" class="absolute inset-0 pointer-events-none" style="background: radial-gradient(circle at 16% 10%, rgba(255,245,216,0.26) 0%, transparent 60%);"></div>
+                <span class="z-tag" style="top:8px">Z0 · Ciclorama & Mesa</span>
+              </div>
+
+              <!-- Z1: MORROS + MAR + NUVENS TRIPLAS + PIPAS COM FIOS DE NYLON -->
+              <div id="plane-z1" class="z-plane dof-far">
+                <svg viewBox="0 0 306 544" class="w-full h-full overflow-visible">
+                  <!-- Fios reais de suspensão presos no teto da maquete -->
+                  <g stroke="rgba(32,24,20,0.44)" stroke-width="0.85">
+                    <line x1="68" y1="0" x2="68" y2="104"/>
+                    <line x1="234" y1="0" x2="234" y2="116"/>
+                    <line class="rustic-detail" x1="88" y1="0" x2="88" y2="156" stroke-dasharray="2.5 2.5"/>
+                    <line class="rustic-detail" x1="194" y1="0" x2="194" y2="164" stroke-dasharray="2.5 2.5"/>
+                  </g>
+
+                  <!-- Nuvens em 3 camadas coladas -->
+                  <g class="cut-mid">
+                    <polygon points="24,112 33,96 50,92 64,82 84,87 99,95 106,111 68,115" fill="#f7f2e8" stroke="#261f1b" stroke-width="1.4"/>
+                    <polygon points="35,113 46,100 66,97 83,101 94,112" fill="#eae1d2"/>
+                    <polygon points="194,128 203,113 220,109 235,100 253,108 265,118 268,129 230,131" fill="#f7f2e8" stroke="#261f1b" stroke-width="1.4"/>
+                  </g>
+
+                  <!-- Morros em cartolina facetada + Cristo + ondas de papel -->
+                  <g class="cut-far">
+                    <polygon id="hill-l" points="-12,312 10,242 35,196 54,186 74,207 99,255 122,312" fill="#587255" stroke="#231d19" stroke-width="1.8"/>
+                    <polygon points="35,196 54,186 66,238 22,278" fill="rgba(255,250,235,0.10)"/>
+                    <path d="M53 172 L53 187 M46 177 L60 177" stroke="#f2ece1" stroke-width="2.3" stroke-linecap="round"/>
+
+                    <polygon id="hill-r" points="182,312 208,246 235,182 256,175 279,205 301,258 318,312" fill="#475e45" stroke="#231d19" stroke-width="1.8"/>
+                    <polygon points="0,288 48,284 98,290 154,284 210,290 262,285 306,288 306,312 0,312" fill="#5e8a9e" stroke="#231d19" stroke-width="1.5"/>
+                    <path d="M18 296 Q42 292 66 296 M140 295 Q168 291 196 295 M232 296 Q258 292 284 296" fill="none" stroke="#dbeafe" stroke-width="1.1" opacity="0.55"/>
+                  </g>
+
+                  <!-- Pipas com varetas cruzadas e rabiolas de seda -->
+                  <g id="kite-1" class="cut-mid">
+                    <line x1="60" y1="288" x2="88" y2="166" stroke="#261f1b" stroke-width="1"/>
+                    <polygon points="88,150 100,164 88,178 76,164" fill="#2f9e44" stroke="#faf4e8" stroke-width="1.6"/>
+                    <line x1="88" y1="150" x2="88" y2="178" stroke="#1b2618" stroke-width="0.9"/>
+                    <line x1="76" y1="164" x2="100" y2="164" stroke="#1b2618" stroke-width="0.9"/>
+                    <path d="M88 178 L83 189 L91 198 L84 208 L90 218" fill="none" stroke="#facc15" stroke-width="2.6" stroke-dasharray="4 3"/>
+                  </g>
+                  <g id="kite-2" class="cut-mid">
+                    <line x1="166" y1="288" x2="194" y2="172" stroke="#261f1b" stroke-width="1"/>
+                    <polygon points="194,154 208,170 194,186 180,170" fill="#dc2626" stroke="#faf4e8" stroke-width="1.7"/>
+                    <line x1="194" y1="154" x2="194" y2="186" stroke="#450a0a" stroke-width="0.9"/>
+                    <line x1="180" y1="170" x2="208" y2="170" stroke="#450a0a" stroke-width="0.9"/>
+                    <path d="M194 186 L201 196 L192 207 L199 217 L191 227" fill="none" stroke="#fde047" stroke-width="2.8" stroke-dasharray="4 3"/>
+                  </g>
+                  <g id="kite-3" class="cut-mid">
+                    <line x1="224" y1="288" x2="254" y2="154" stroke="#261f1b" stroke-width="1"/>
+                    <polygon points="254,139 264,151 254,163 244,151" fill="#2563eb" stroke="#faf4e8" stroke-width="1.6"/>
+                    <path d="M254 163 L249 173 L257 183" fill="none" stroke="#faf4e8" stroke-width="2.4" stroke-dasharray="3.5 2.5"/>
+                  </g>
+                </svg>
+                <span class="z-tag" style="top:32px">Z1 · Morros & Pipas</span>
+              </div>
+
+              <!-- Z2: CASINHAS DE LAJE COM TELHADO ONDULADO + CAIXA D'ÁGUA + BOKEH -->
+              <div id="plane-z2" class="z-plane dof-mid">
+                <svg viewBox="0 0 306 544" class="w-full h-full overflow-visible">
+                  <g class="cut-mid">
+                    <!-- 4 Casinhas artesanais ricas -->
+                    <polygon points="8,280 56,279 57,324 7,324" fill="#df9a67" stroke="#231d19" stroke-width="1.7"/>
+                    <polygon points="3,280 32,260 61,280" fill="#9c4221" stroke="#faf4e8" stroke-width="1.4"/>
+                    <polygon points="3,280 32,260 61,280" fill="url(#roof-corrugated)"/>
+
+                    <polygon points="58,269 114,268 115,324 57,324" fill="#71b6d6" stroke="#231d19" stroke-width="1.7"/>
+                    <polygon points="53,269 86,250 119,269" fill="#b45309" stroke="#faf4e8" stroke-width="1.4"/>
+                    <polygon points="53,269 86,250 119,269" fill="url(#roof-corrugated)"/>
+
+                    <polygon points="115,277 172,275 173,324 114,324" fill="#eab34b" stroke="#231d19" stroke-width="1.7"/>
+                    <polygon points="111,277 144,256 177,277" fill="#9a3412" stroke="#faf4e8" stroke-width="1.4"/>
+                    <polygon points="111,277 144,256 177,277" fill="url(#roof-corrugated)"/>
+
+                    <polygon points="173,270 231,272 232,324 172,324" fill="#e5989b" stroke="#231d19" stroke-width="1.7"/>
+                    <polygon points="169,271 202,251 236,271" fill="#7c2d12" stroke="#faf4e8" stroke-width="1.4"/>
+                    <polygon points="169,271 202,251 236,271" fill="url(#roof-corrugated)"/>
+
+                    <!-- Caixa d'água detalhada -->
+                    <polygon points="238,242 291,241 288,280 240,280" fill="#476894" stroke="#231d19" stroke-width="1.8"/>
+                    <line x1="239" y1="255" x2="290" y2="255" stroke="#314b6e" stroke-width="1.8"/>
+                    <line x1="240" y1="268" x2="289" y2="268" stroke="#314b6e" stroke-width="1.8"/>
+                    <polygon points="234,242 264,236 295,242 264,246" fill="#6888b3" stroke="#faf4e8" stroke-width="1.3"/>
+                    <rect x="233" y="280" width="63" height="5.5" fill="#574c43" stroke="#231d19" stroke-width="1.5"/>
+                    <line x1="242" y1="286" x2="242" y2="323" stroke="#231d19" stroke-width="3"/>
+                    <line x1="286" y1="286" x2="286" y2="323" stroke="#231d19" stroke-width="3"/>
+
+                    <!-- Janelas vazadas -->
+                    <rect id="win-1" x="23" y="290" width="11" height="12" fill="#2b241f" stroke="#1c1917" stroke-width="1.2"/>
+                    <rect id="win-2" x="77" y="280" width="12" height="12" fill="#2b241f" stroke="#1c1917" stroke-width="1.2"/>
+                    <rect id="win-3" x="137" y="287" width="12" height="12" fill="#2b241f" stroke="#1c1917" stroke-width="1.2"/>
+                    <rect id="win-4" x="196" y="283" width="12" height="12" fill="#2b241f" stroke="#1c1917" stroke-width="1.2"/>
+
+                    <!-- Mureta rebocada da laje -->
+                    <polygon points="0,318 306,316 306,350 0,350" fill="#d5c8b6" stroke="#231d19" stroke-width="2"/>
+                    <line x1="0" y1="321" x2="306" y2="319" stroke="#faf4e8" stroke-width="1.4" opacity="0.75"/>
+                  </g>
+                </svg>
+                <div id="bokeh-layer" class="absolute inset-0 opacity-0 pointer-events-none">
+                  <span class="bokeh-light w-5 h-5 left-[28px] top-[282px]"></span>
+                  <span class="bokeh-light w-6 h-6 left-[84px] top-[272px]"></span>
+                  <span class="bokeh-light w-4 h-4 left-[132px] top-[292px]"></span>
+                  <span class="bokeh-light w-6 h-6 left-[188px] top-[276px]"></span>
+                  <span class="bokeh-light w-5 h-5 left-[226px] top-[288px]"></span>
+                  <span class="bokeh-light w-4 h-4 left-[264px] top-[285px]"></span>
+                </div>
+                <span class="z-tag" style="top:56px">Z2 · Casinhas & Bokeh</span>
+              </div>
+
+              <!-- Z3: VARAL DE ROUPAS COM PREGADORES DE MADEIRA -->
+              <div id="plane-z3" class="z-plane dof-mid">
+                <svg viewBox="0 0 306 544" class="w-full h-full overflow-visible">
+                  <line x1="18" y1="202" x2="18" y2="318" stroke="#4a3728" stroke-width="3.4"/>
+                  <line x1="232" y1="204" x2="232" y2="318" stroke="#4a3728" stroke-width="3.4"/>
+                  <path d="M18 210 Q125 223 232 210" fill="none" stroke="#231d19" stroke-width="1.5"/>
+                  <g id="laundry" class="cut-mid" style="transform-origin: 125px 212px;">
+                    <polygon points="26,211 48,212 52,239 44,240 43,225 31,225 29,240 22,239" fill="#c92a2a" stroke="#faf4e8" stroke-width="1.4"/>
+                    <rect x="30" y="207" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
+                    <rect x="42" y="208" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
+
+                    <polygon points="57,214 86,216 90,251 54,249" fill="#f7f2e7" stroke="#231d19" stroke-width="1.5"/>
+                    <rect x="62" y="210" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
+                    <rect x="80" y="211" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
+
+                    <polygon points="94,216 118,217 120,244 92,243" fill="#2563eb" stroke="#faf4e8" stroke-width="1.4"/>
+                    <rect x="104" y="212" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
+
+                    <polygon points="125,217 151,217 154,249 124,248" fill="#e09f24" stroke="#faf4e8" stroke-width="1.4"/>
+                    <rect x="136" y="213" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
+
+                    <polygon points="158,216 191,215 196,250 157,251" fill="#7a9e65" stroke="#faf4e8" stroke-width="1.4"/>
+                    <rect x="173" y="211" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
+
+                    <polygon points="199,213 223,211 226,238 197,239" fill="#db5a8c" stroke="#faf4e8" stroke-width="1.4"/>
+                    <rect x="209" y="208" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
+                  </g>
+                </svg>
+                <span class="z-tag" style="top:80px">Z3 · Varal & Pregadores</span>
+              </div>
+
+              <!-- Z4: PALCO PRINCIPAL — 4 INTEGRANTES ANATÔMICOS COM SUPORTE A FOTO REAL EM TODOS! -->
+              <div id="plane-z4" class="z-plane">
+                <svg viewBox="0 0 306 544" class="w-full h-full overflow-visible">
+
+                  <!-- Tapete de feltro vermelho costurado -->
+                  <g class="cut-mid">
+                    <ellipse cx="153" cy="425" rx="132" ry="29" fill="#8b1d1d" stroke="#231d19" stroke-width="2.2"/>
+                    <ellipse cx="153" cy="425" rx="124" ry="24.5" fill="none" stroke="#f3e8d2" stroke-width="1.5" stroke-dasharray="4.5 3.5" opacity="0.8"/>
+                    <ellipse cx="153" cy="425" rx="100" ry="17.5" fill="#a82424" stroke="#691414" stroke-width="1.4"/>
+                  </g>
+
+                  <!-- Oclusão de contato no feltro -->
+                  <g fill="rgba(12, 6, 3, 0.45)">
+                    <ellipse cx="48" cy="425" rx="22" ry="5"/>
+                    <ellipse cx="112" cy="427" rx="25" ry="5.5"/>
+                    <ellipse cx="182" cy="413" rx="30" ry="6"/>
+                    <ellipse cx="248" cy="424" rx="22" ry="5"/>
+                  </g>
+
+                  <!-- C: BATERISTA (Suporta Foto Real slot 'drummer'!) -->
+                  <g id="char-drummer" class="cut-hero">
+                    <g id="drummer-body" style="transform-origin: 182px 362px;">
+                      <polygon points="165,336 199,336 202,374 162,374" fill="#1e3a5f" stroke="#231d19" stroke-width="1.8"/>
+                      <polygon points="174,336 182,345 190,336" fill="#f5f0e6" stroke="#231d19" stroke-width="1.2"/>
+                      <g id="head-slot-drummer">
+                        <g class="default-head">
+                          <polygon points="168,310 175,300 189,300 196,310 195,327 182,334 169,327" fill="#7c4f35" stroke="#231d19" stroke-width="1.8" class="cut-piece"/>
+                          <polygon points="167,312 170,296 185,295 197,300 197,312 187,307 174,308" fill="#191615" stroke="#231d19" stroke-width="1.4" class="cut-piece"/>
+                          <circle cx="177" cy="317" r="1.9" fill="#171717"/>
+                          <circle cx="188" cy="317" r="1.9" fill="#171717"/>
+                          <line x1="178" y1="325" x2="186" y2="325" stroke="#171717" stroke-width="1.8" stroke-linecap="round"/>
+                        </g>
+                        <image class="photo-head hidden cut-piece" x="154" y="278" width="56" height="58" preserveAspectRatio="xMidYMid slice"/>
+                      </g>
+                    </g>
+                    <g id="drumstick-l" style="transform-origin: 166px 346px;">
+                      <path d="M166 346 L152 331" stroke="#7c4f35" stroke-width="5.2" stroke-linecap="round"/>
+                      <line x1="152" y1="331" x2="142" y2="320" stroke="#e6c29f" stroke-width="2.5" stroke-linecap="round"/>
+                      <circle class="rustic-detail" cx="166" cy="346" r="2.5" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
+                    </g>
+                    <g id="drumstick-r" style="transform-origin: 198px 346px;">
+                      <path d="M198 346 L212 331" stroke="#7c4f35" stroke-width="5.2" stroke-linecap="round"/>
+                      <line x1="212" y1="331" x2="222" y2="319" stroke="#e6c29f" stroke-width="2.5" stroke-linecap="round"/>
+                      <circle class="rustic-detail" cx="198" cy="346" r="2.5" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
+                    </g>
+                    <!-- Kit de bateria completo (Crash + Chimbal + Caixa + Surdo + Bumbo) -->
+                    <ellipse cx="152" cy="334" rx="15" ry="3.5" fill="#eab308" stroke="#231d19" stroke-width="1.5"/>
+                    <ellipse cx="152" cy="334" rx="6" ry="1.3" fill="#fef08a"/>
+                    <line x1="152" y1="338" x2="152" y2="408" stroke="#d6d3d1" stroke-width="2.4"/>
+                    <polygon points="199,364 219,364 218,400 200,400" fill="#b91c1c" stroke="#faf4e8" stroke-width="1.5"/>
+                    <rect x="197" y="363" width="23" height="4.5" fill="#f5f0e6" stroke="#231d19" stroke-width="1.2"/>
+                    <circle cx="182" cy="390" r="23.5" fill="#b91c1c" stroke="#231d19" stroke-width="2"/>
+                    <circle cx="182" cy="390" r="19" fill="#f7f2e7" stroke="#231d19" stroke-width="1.4"/>
+                    <text id="drum-line-1" x="182" y="388" text-anchor="middle" font-size="6.4" font-weight="900" fill="#1c1917" font-family="sans-serif">BANDA DE</text>
+                    <text id="drum-line-2" x="182" y="395.5" text-anchor="middle" font-size="6.4" font-weight="900" fill="#991b1b" font-family="sans-serif">PAPEL</text>
+                  </g>
+
+                  <!-- B: GUITARRISTA ESQUERDA (Suporta Foto Real slot 'left'!) -->
+                  <g id="char-left" class="cut-hero">
+                    <g id="left-legs" style="transform-origin: 48px 382px;">
+                      <polygon points="36,380 44,380 41,420 33,420" fill="#1e293b" stroke="#231d19" stroke-width="1.6"/>
+                      <polygon points="52,380 60,380 63,420 55,420" fill="#1e293b" stroke="#231d19" stroke-width="1.6"/>
+                      <polygon points="29,419 43,419 44,425 28,425" fill="#171717" stroke="#faf4e8" stroke-width="0.9"/>
+                      <polygon points="54,419 68,419 69,425 53,425" fill="#171717" stroke="#faf4e8" stroke-width="0.9"/>
+                    </g>
+                    <g id="left-torso" style="transform-origin: 48px 380px;">
+                      <polygon points="33,339 63,339 66,382 30,382" fill="#2b4162" stroke="#231d19" stroke-width="1.8"/>
+                      <polygon points="43,339 53,339 52,382 44,382" fill="#e7dfd3"/>
+                      <g id="head-slot-left">
+                        <g class="default-head">
+                          <polygon points="25,324 28,304 39,294 57,294 68,304 71,325 67,341 29,341" fill="#241c19" stroke="#231d19" stroke-width="1.7"/>
+                          <polygon points="35,314 48,307 61,314 62,330 48,336 34,330" fill="#e5bc96" stroke="#231d19" stroke-width="1.6" class="cut-piece"/>
+                          <polygon points="34,315 48,305 62,315 57,308 39,308" fill="#241c19"/>
+                          <circle cx="43" cy="321" r="2" fill="#171717"/>
+                          <circle cx="53" cy="321" r="2" fill="#171717"/>
+                          <polygon points="40,328 48,326 56,328 53,331 48,329 43,331" fill="#1c1917"/>
+                        </g>
+                        <image class="photo-head hidden cut-piece" x="18" y="276" width="60" height="62" preserveAspectRatio="xMidYMid slice"/>
+                      </g>
+                      <!-- Correia + Guitarra em 4 camadas -->
+                      <line x1="56" y1="340" x2="38" y2="372" stroke="#7c2d12" stroke-width="3.2"/>
+                      <line x1="8" y1="351" x2="58" y2="374" stroke="#deb887" stroke-width="4.5" stroke-linecap="round"/>
+                      <polygon points="35,359 64,367 58,390 30,378" fill="#b46934" stroke="#faf4e8" stroke-width="1.5" class="cut-piece"/>
+                      <polygon points="41,364 59,369 55,382 39,376" fill="#f5efe4"/>
+                      <g id="left-arm" style="transform-origin: 61px 346px;">
+                        <polygon points="58,344 66,348 56,373 49,369" fill="#2b4162" stroke="#231d19" stroke-width="1.5"/>
+                        <circle cx="52" cy="372" r="3.8" fill="#e5bc96" stroke="#231d19" stroke-width="1.2"/>
+                        <circle class="rustic-detail" cx="61" cy="346" r="2.6" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
+                      </g>
+                    </g>
+                  </g>
+
+                  <!-- ★ A: ESTRELA PRINCIPAL (ANATOMIA 2 SEGMENTOS + FOTO REAL + BOCAS CALIBRADAS!) ★ -->
+                  <g id="char-star" class="cut-hero">
+                    <!-- Pernas em 2 segmentos com joelho articulado + sapato batendo -->
+                    <g id="star-legs" style="transform-origin: 112px 382px;">
+                      <g id="star-leg-l" style="transform-origin: 102px 382px;">
+                        <polygon points="97,380 107,380 105,402 96,402" fill="#1d3557" stroke="#231d19" stroke-width="1.7"/>
+                        <g id="star-calf-l" style="transform-origin: 100px 401px;">
+                          <polygon points="96,400 105,400 103,419 94,419" fill="#172a46" stroke="#231d19" stroke-width="1.7"/>
+                          <polygon points="90,418 105,418 106,426 88,426" fill="#1c1917" stroke="#faf4e8" stroke-width="1.1"/>
+                        </g>
+                        <circle class="rustic-detail" cx="100" cy="401" r="2.1" fill="#eab308" stroke="#422006" stroke-width="0.7"/>
+                      </g>
+                      <g id="star-leg-r" style="transform-origin: 121px 382px;">
+                        <polygon points="116,380 126,380 127,402 118,402" fill="#1d3557" stroke="#231d19" stroke-width="1.7"/>
+                        <g id="star-calf-r" style="transform-origin: 122px 401px;">
+                          <polygon points="118,400 127,400 129,419 120,419" fill="#172a46" stroke="#231d19" stroke-width="1.7"/>
+                          <polygon points="118,418 134,418 135,426 117,426" fill="#1c1917" stroke="#faf4e8" stroke-width="1.1"/>
+                        </g>
+                        <circle class="rustic-detail" cx="122" cy="401" r="2.1" fill="#eab308" stroke="#422006" stroke-width="0.7"/>
+                      </g>
+                    </g>
+
+                    <!-- Tronco + Jaqueta em camadas com lapelas e costura + Cabeça + Instrumentos -->
+                    <g id="star-torso" style="transform-origin: 112px 380px;">
+                      <!-- Camiseta interna + Jaqueta vermelha colada por cima -->
+                      <polygon points="93,336 131,336 133,382 91,382" fill="#1e1b19" stroke="#231d19" stroke-width="1.9"/>
+                      <polygon points="93,336 105,336 102,381 91,381" fill="#991b1b" stroke="#231d19" stroke-width="1.2" class="cut-piece"/>
+                      <polygon points="119,336 131,336 133,381 122,381" fill="#991b1b" stroke="#231d19" stroke-width="1.2" class="cut-piece"/>
+                      <!-- Lapelas dobradas -->
+                      <polygon points="101,336 108,348 102,352 95,339" fill="#b91c1c"/>
+                      <polygon points="123,336 116,348 122,352 129,339" fill="#b91c1c"/>
+
+                      <!-- Braço Esquerdo em 2 segmentos -->
+                      <g id="star-arm-l" style="transform-origin: 95px 342px;">
+                        <polygon points="92,340 99,344 85,366 79,361" fill="#f0c8ab" stroke="#231d19" stroke-width="1.7"/>
+                        <circle class="rustic-detail" cx="95" cy="342" r="2.5" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
+                      </g>
+
+                      <!-- CABEÇA ESTRELA (Slot 'star': Boneco Artesanal OU Foto Real Die-Cut!) -->
+                      <g id="star-head" style="transform-origin: 112px 331px;">
+                        <g id="head-slot-star">
+                          <g class="default-head">
+                            <polygon points="95,310 103,298 121,298 129,310 127,329 112,337 97,329" fill="#f2cbb0" stroke="#231d19" stroke-width="1.8" class="cut-piece"/>
+                            <polygon points="98,320 104,319 104,324 98,324" fill="#e11d48" opacity="0.28"/>
+                            <polygon points="120,319 126,320 126,324 120,324" fill="#e11d48" opacity="0.28"/>
+                            <polygon points="91,312 94,293 107,288 122,290 131,301 130,312 121,305 111,307 100,304" fill="#1c1817" stroke="#231d19" stroke-width="1.7" class="cut-piece"/>
+                            <g id="star-eyes-open">
+                              <circle cx="105" cy="315" r="2.1" fill="#171717"/>
+                              <circle cx="119" cy="315" r="2.1" fill="#171717"/>
+                            </g>
+                            <g id="star-eyes-blink" style="display:none;">
+                              <line x1="101" y1="315" x2="109" y2="315" stroke="#171717" stroke-width="2" stroke-linecap="round"/>
+                              <line x1="115" y1="315" x2="123" y2="315" stroke="#171717" stroke-width="2" stroke-linecap="round"/>
+                            </g>
+                          </g>
+                          <g class="photo-head-wrap hidden">
+                            <image id="star-photo-img" class="photo-head cut-piece" x="76" y="266" width="72" height="74" preserveAspectRatio="xMidYMid slice"/>
+                            <rect class="rustic-detail" x="104" y="264" width="16" height="5.5" transform="rotate(-5 112 267)" fill="rgba(245, 232, 199, 0.88)" stroke="rgba(120,90,50,0.4)" stroke-width="0.7"/>
+                          </g>
+                        </g>
+
+                        <!-- ★ KIT CALIBRÁVEL DE 5 BOCAS RECORTADAS EM PAPEL ★ -->
+                        <g id="mouth-anchor" class="cut-piece" transform="translate(112, 325)">
+                          <g id="m-0">
+                            <polygon points="-5.5,-2 5.5,-2 4.8,1.8 -4.8,1.8" fill="#faf4e8"/>
+                            <line x1="-4" y1="0" x2="4" y2="0" stroke="#1c1917" stroke-width="1.9" stroke-linecap="round"/>
+                          </g>
+                          <g id="m-1" style="display:none;">
+                            <polygon points="-6,-3.2 6,-3.2 5,3.2 -5,3.2" fill="#7f1d1d" stroke="#faf4e8" stroke-width="1.4"/>
+                          </g>
+                          <g id="m-2" style="display:none;">
+                            <polygon points="-6.8,-5.2 6.8,-5.2 5.6,5.8 0,7 -5.6,5.8" fill="#7f1d1d" stroke="#faf4e8" stroke-width="1.5"/>
+                            <polygon points="-4.4,-3.8 4.4,-3.8 3.8,-1.5 -3.8,-1.5" fill="#ffffff"/>
+                          </g>
+                          <g id="m-3" style="display:none;">
+                            <polygon points="-4.6,-5.5 4.6,-5.5 5.8,0 4.2,5.8 -4.2,5.8 -5.8,0" fill="#691414" stroke="#faf4e8" stroke-width="1.5"/>
+                          </g>
+                          <g id="m-4" style="display:none;">
+                            <polygon points="-7,-2.5 7,-2.5 5.2,4.5 0,5.8 -5.2,4.5" fill="#991b1b" stroke="#faf4e8" stroke-width="1.5"/>
+                            <polygon points="-5.2,-1.4 5.2,-1.4 4.4,0.8 -4.4,0.8" fill="#ffffff"/>
+                          </g>
+                        </g>
+                      </g>
+
+                      <!-- Instrumento 1: Violão Artesanal 5 camadas + textura de madeira + cordas -->
+                      <g id="inst-acoustic" class="cut-piece">
+                        <line x1="122" y1="338" x2="104" y2="368" stroke="#5c2d16" stroke-width="3.2"/>
+                        <line x1="70" y1="360" x2="120" y2="368" stroke="#3b2618" stroke-width="4.6" stroke-linecap="round"/>
+                        <polygon points="64,356 72,355 73,363 64,363" fill="#854d27" stroke="#231d19" stroke-width="1.2"/>
+                        <path d="M97,355 Q112,347 126,354 Q137,361 135,374 Q130,386 114,384 Q99,382 95,370 Z" fill="#d4955a" stroke="#faf4e8" stroke-width="1.7"/>
+                        <path d="M97,355 Q112,347 126,354 Q137,361 135,374 Q130,386 114,384 Q99,382 95,370 Z" fill="url(#wood-grain)"/>
+                        <path d="M111,369 Q120,368 123,377 Q115,381 109,376 Z" fill="#7c2d12" opacity="0.82"/>
+                        <circle cx="112" cy="368" r="5.5" fill="#291d18" stroke="#f5efe4" stroke-width="1.3"/>
+                        <rect x="122" y="363" width="2.8" height="11.5" fill="#3b2618"/>
+                        <line x1="72" y1="359" x2="122" y2="366" stroke="rgba(255,250,240,0.65)" stroke-width="0.7"/>
+                        <line x1="72" y1="361" x2="122" y2="369" stroke="rgba(255,250,240,0.65)" stroke-width="0.7"/>
+                      </g>
+
+                      <!-- Instrumento 2: Guitarra Elétrica Sunburst -->
+                      <g id="inst-electric" class="cut-piece" style="display:none;">
+                        <line x1="65" y1="351" x2="119" y2="372" stroke="#deb887" stroke-width="4.4" stroke-linecap="round"/>
+                        <polygon points="94,356 131,361 124,386 90,377" fill="#dc2626" stroke="#faf4e8" stroke-width="1.7"/>
+                        <polygon points="100,361 122,365 118,378 97,373" fill="#fef3c7"/>
+                      </g>
+
+                      <!-- Braço Direito 2 segmentos (ombro + cotovelo com bailarina) -->
+                      <g id="star-arm-r" style="transform-origin: 128px 342px;">
+                        <polygon points="125,340 133,344 139,361 123,370 119,364 130,358" fill="#f0c8ab" stroke="#231d19" stroke-width="1.7"/>
+                        <g id="handheld-mic" style="display:none;">
+                          <line x1="120" y1="368" x2="112" y2="351" stroke="#27272a" stroke-width="3.4" stroke-linecap="round"/>
+                          <circle cx="111" cy="348" r="4.2" fill="#71717a" stroke="#18181b" stroke-width="1.2"/>
+                        </g>
+                        <circle class="rustic-detail" cx="128" cy="342" r="2.6" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
+                        <circle class="rustic-detail" cx="134" cy="359" r="2" fill="#eab308" stroke="#422006" stroke-width="0.7"/>
+                      </g>
+                    </g>
+
+                    <!-- Pedestal de Microfone -->
+                    <g id="stand-mic">
+                      <line x1="88" y1="328" x2="88" y2="428" stroke="#e4e4e7" stroke-width="2.5"/>
+                      <ellipse cx="88" cy="428" rx="8.5" ry="2.5" fill="#d4d4d8" stroke="#231d19" stroke-width="1.1"/>
+                      <circle cx="92" cy="325" r="3.8" fill="#52525b" stroke="#18181b" stroke-width="1.3"/>
+                    </g>
+                  </g>
+
+                  <!-- D: VIOLONISTA DIREITA (Suporta Foto Real slot 'right' + Sprite > <!) -->
+                  <g id="char-right" class="cut-hero">
+                    <polygon points="236,380 244,380 242,419 234,419" fill="#1f2937" stroke="#231d19" stroke-width="1.6"/>
+                    <polygon points="252,380 260,380 262,419 254,419" fill="#1f2937" stroke="#231d19" stroke-width="1.6"/>
+                    <polygon points="231,418 244,418 244,424 230,424" fill="#171717" stroke="#faf4e8" stroke-width="0.9"/>
+                    <polygon points="253,418 266,418 266,424 252,424" fill="#171717" stroke="#faf4e8" stroke-width="0.9"/>
+                    <g id="right-torso" style="transform-origin: 248px 378px;">
+                      <polygon points="233,339 263,339 266,382 230,382" fill="#262322" stroke="#231d19" stroke-width="1.8"/>
+                      <g id="head-slot-right">
+                        <g class="default-head">
+                          <polygon points="229,306 267,306 269,349 227,349" fill="#5c3d2e" stroke="#231d19" stroke-width="1.7"/>
+                          <polygon points="233,314 248,307 263,314 262,331 248,338 234,331" fill="#f2cbb0" stroke="#231d19" stroke-width="1.6" class="cut-piece"/>
+                          <polygon points="232,315 247,305 264,316 263,306 248,301 233,306" fill="#5c3d2e"/>
+                          <g id="right-face-calm">
+                            <circle cx="243" cy="321" r="1.9" fill="#171717"/>
+                            <circle cx="254" cy="321" r="1.9" fill="#171717"/>
+                            <line x1="244" y1="329" x2="252" y2="329" stroke="#171717" stroke-width="1.8" stroke-linecap="round"/>
+                          </g>
+                          <g id="right-face-happy" style="display:none;" class="cut-piece">
+                            <path d="M239 319 L244 322 L239 325" fill="none" stroke="#171717" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M258 319 L253 322 L258 325" fill="none" stroke="#171717" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <polygon points="243,328 254,328 252,334 245,334" fill="#991b1b" stroke="#faf4e8" stroke-width="1.1"/>
+                          </g>
+                        </g>
+                        <image class="photo-head hidden cut-piece" x="219" y="276" width="58" height="60" preserveAspectRatio="xMidYMid slice"/>
+                      </g>
+                      <line x1="235" y1="369" x2="288" y2="357" stroke="#3b2618" stroke-width="4.2" stroke-linecap="round"/>
+                      <ellipse cx="244" cy="369" rx="18" ry="13" fill="#b86b3d" stroke="#faf4e8" stroke-width="1.5" class="cut-piece"/>
+                      <circle cx="249" cy="368" r="4.2" fill="#291d18"/>
+                      <g id="right-arm" style="transform-origin: 234px 345px;">
+                        <polygon points="231,343 238,347 230,366 243,369 240,375 224,368" fill="#f2cbb0" stroke="#231d19" stroke-width="1.6"/>
+                        <circle class="rustic-detail" cx="234" cy="345" r="2.5" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
+                      </g>
+                    </g>
+                  </g>
+
+                </svg>
+                <span class="z-tag" style="top:104px">Z4 · Elenco Articulado</span>
+              </div>
+
+              <!-- Z5: PRIMEIRO PLANO (VASOS PAPERCRAFT + PLACA E CARTÃO DE LETRA PENDURADOS) -->
+              <div id="plane-z5" class="z-plane">
+                <svg viewBox="0 0 306 544" class="w-full h-full absolute inset-0 overflow-visible">
+                  <line x1="96" y1="0" x2="96" y2="84" stroke="#2b241f" stroke-width="1.2"/>
+                  <line x1="210" y1="0" x2="210" y2="84" stroke="#2b241f" stroke-width="1.2"/>
+                  <g class="cut-hero dof-fg">
+                    <polygon points="5,428 -3,395 10,408 13,386 20,410 29,390 28,428" fill="#437336" stroke="#faf4e8" stroke-width="1.2"/>
+                    <polygon points="11,428 18,395 24,428" fill="#5c9449"/>
+                    <polygon points="4,426 32,426 27,453 9,453" fill="#9c4221" stroke="#231d19" stroke-width="1.9"/>
+                    <polygon points="1,422 34,422 33,429 2,429" fill="#b45309" stroke="#231d19" stroke-width="1.5"/>
+
+                    <polygon points="274,428 269,392 281,410 287,387 292,409 304,395 297,428" fill="#437336" stroke="#faf4e8" stroke-width="1.2"/>
+                    <polygon points="281,428 287,396 294,428" fill="#5c9449"/>
+                    <polygon points="272,426 300,426 295,453 277,453" fill="#9c4221" stroke="#231d19" stroke-width="1.9"/>
+                    <polygon points="269,422 302,422 301,429 270,429" fill="#b45309" stroke="#231d19" stroke-width="1.5"/>
+                  </g>
+                </svg>
+
+                <!-- Placa Superior em Cartolina 300g -->
+                <div class="banner-shadow absolute left-1/2 -translate-x-1/2 top-[22px] w-[204px] bg-[#ebe4d6] border-[1.8px] border-[#231d19] border-t-[4px] border-t-[#991b1b] px-2.5 py-1.5 flex items-center gap-2 rotate-[0.6deg]">
+                  <span class="rustic-detail absolute -top-2.5 left-3 w-6 h-3 bg-[#f3e5ab]/90 border border-[#a1885c]/45 -rotate-12"></span>
+                  <img id="plaque-photo" alt="" class="hidden w-7 h-7 shrink-0 rounded-[2px] border border-[#231d19] object-cover"/>
+                  <div id="plaque-icon" class="w-7 h-7 shrink-0 rounded-[2px] border border-[#231d19] flex items-center justify-center text-xs font-black text-[#faf4e8]" style="background: linear-gradient(135deg, #991b1b, #1e293b);">♪</div>
+                  <div class="min-w-0 leading-none">
+                    <div id="plaque-title" class="text-xs font-black text-[#1c1917] truncate">Palavras Ao Vento</div>
+                    <div id="plaque-sub" class="text-[10px] font-bold text-[#57534e] truncate mt-0.5">Papercraft Studio Pro</div>
+                  </div>
+                </div>
+
+                <!-- Cartão de Letra Pendurado -->
+                <div id="lyric-card" class="banner-shadow absolute left-1/2 -translate-x-1/2 top-[74px] max-w-[248px] min-w-[146px] bg-[#f8f3e8] border-[1.8px] border-[#231d19] border-t-[3.5px] border-t-[#231d19] px-3 py-1.5 text-center">
+                  <span class="rustic-detail absolute -top-2.5 right-4 w-6 h-3 bg-[#f3e5ab]/90 border border-[#a1885c]/45 rotate-6"></span>
+                  <div id="lyric-text" class="text-[13px] font-black text-[#1c1917] leading-snug break-words">Palavras, palavras</div>
+                </div>
+
+                <span class="z-tag" style="top:128px">Z5 · Vasos & Cartões</span>
+              </div>
+
+              <!-- TEXTURA FÍSICA GLOBAL DE FIBRA CANSON 300g -->
+              <svg viewBox="0 0 306 544" class="absolute inset-0 w-full h-full pointer-events-none opacity-[0.23] mix-blend-multiply rounded-lg">
+                <rect width="306" height="544" filter="url(#pro-canson)"/>
+              </svg>
+
+              <!-- GUIAS DE ÁREA SEGURA 9:16 (Reels / TikTok / Shorts) -->
+              <div id="safezone-overlay" class="hidden absolute inset-0 pointer-events-none border-2 border-dashed border-cyan-400/50 rounded-lg">
+                <div class="absolute inset-x-3 top-6 bottom-20 border border-cyan-300/45 flex items-start justify-end p-1">
+                  <span class="px-1.5 py-0.5 rounded bg-black/70 text-cyan-200 text-[10px] font-mono">SAFE 9:16</span>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- HUD de Monitor Profissional -->
+          <div id="monitor-hud" class="absolute inset-x-2 bottom-2 flex items-center justify-between px-2.5 py-1 rounded-md bg-black/80 text-[#faf4e8] text-xs font-mono tabular-nums pointer-events-none">
+            <span id="hud-tc">00:00:00:00</span>
+            <span id="hud-cam" class="text-amber-300">Auto-Cut</span>
+            <span id="hud-fps">12fps</span>
+          </div>
+        </div>
+
+        <!-- MEDIDORES VU DUPLOS EM TEMPO REAL (GRAVES/DANÇA & VOZ/BOCA) -->
+        <div id="vu-panel" class="w-7 flex flex-col items-center justify-between py-1 text-[10px] font-mono text-[var(--muted-foreground)]" title="Medidores FFT de Graves (Dança) e Voz (Lip-Sync)">
+          <span>FFT</span>
+          <div class="flex-1 flex gap-1 my-1.5 w-full justify-center">
+            <div class="w-2 bg-[var(--background)] rounded-full overflow-hidden flex flex-col justify-end border border-[var(--border)]">
+              <div id="vu-bass" class="w-full bg-emerald-500 transition-all duration-75" style="height: 15%"></div>
+            </div>
+            <div class="w-2 bg-[var(--background)] rounded-full overflow-hidden flex flex-col justify-end border border-[var(--border)]">
+              <div id="vu-vocal" class="w-full bg-rose-500 transition-all duration-75" style="height: 10%"></div>
+            </div>
+          </div>
+          <span>D·V</span>
+        </div>
+      </div>
+
+      <!-- INSPETOR LATERAL EM ABAS ACESSÍVEIS + CONTROLES DE TRANSPORTE -->
+      <div id="studio-chrome" class="flex-1 min-w-0 w-full space-y-3">
+
+        <!-- Transporte + Áudio -->
+        <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btn-play" type="button" class="px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+              Pausar
+            </button>
+            <input id="file-audio" name="audio" type="file" accept="audio/*" class="visually-hidden" />
+            <label for="file-audio" class="upload-btn px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+              🎵 Carregar Música
+            </label>
+            <button id="btn-synth" type="button" class="px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+              🔊 Groove 146 BPM: Off
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="btn-craft" type="button" class="px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] cursor-pointer">
+              Maquete Rústica
+            </button>
+            <button id="btn-fps" type="button" class="px-2.5 py-1.5 rounded-lg font-semibold bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] cursor-pointer">
+              12 fps (Em 2)
+            </button>
+          </div>
+        </div>
+
+        <!-- ABAS DO INSPETOR (Elenco & Foto Real | Direção & Câmeras | Textos & Clones) -->
+        <div class="rounded-xl bg-[var(--card)] border border-[var(--border)] overflow-hidden">
+          <div id="inspector-tablist" role="tablist" aria-label="Inspetor do Estúdio" class="flex overflow-x-auto border-b border-[var(--border)] bg-[var(--background)] text-xs font-semibold">
+            <button type="button" role="tab" id="tab-cast" aria-selected="true" class="px-4 py-2.5 cursor-pointer">1. Foto Real & Elenco</button>
+            <button type="button" role="tab" id="tab-cam" aria-selected="false" tabindex="-1" class="px-4 py-2.5 text-[var(--muted-foreground)] cursor-pointer">2. Câmeras & Luz</button>
+            <button type="button" role="tab" id="tab-text" aria-selected="false" tabindex="-1" class="px-4 py-2.5 text-[var(--muted-foreground)] cursor-pointer">3. Letras & Clonar rea-video</button>
+          </div>
+
+          <!-- PAINEL 1: FOTO REAL -> PAPERCRAFT + CALIBRAÇÃO FINA -->
+          <div role="tabpanel" id="panel-cast" aria-labelledby="tab-cast">
+            <div class="p-3.5 space-y-3 text-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label for="sel-target" class="block font-semibold mb-1">Integrante que recebe a Foto Real</label>
+                  <select id="sel-target" name="target_member" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                    <option value="star">★ Estrela Principal (Canta + Dança)</option>
+                    <option value="left">Guitarrista Esquerda</option>
+                    <option value="drummer">Baterista</option>
+                    <option value="right">Violonista Direita</option>
+                  </select>
+                </div>
+                <div class="flex flex-col justify-end">
+                  <div class="flex gap-1.5">
+                    <input id="file-photo" name="photo" type="file" accept="image/*" class="visually-hidden" />
+                    <label for="file-photo" class="upload-btn flex-1 text-center px-3 py-1.5 rounded-lg font-bold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">
+                      📷 Enviar Foto Real
+                    </label>
+                    <button id="btn-reset-member" type="button" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer">
+                      Limpar
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Ajuste Fino de Recorte & Posição da Boca Animada -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[var(--card-border)]">
+                <div>
+                  <label for="rng-mouth-y" class="flex justify-between text-[var(--muted-foreground)] mb-1">
+                    <span>Altura da Boca</span>
+                    <span id="val-mouth-y" class="font-mono">325</span>
+                  </label>
+                  <input id="rng-mouth-y" name="mouth_y" type="range" min="308" max="338" value="325" class="w-full accent-[var(--primary)]" />
+                </div>
+                <div>
+                  <label for="rng-colors" class="flex justify-between text-[var(--muted-foreground)] mb-1">
+                    <span>Tons Canson</span>
+                    <span id="val-colors" class="font-mono">7</span>
+                  </label>
+                  <input id="rng-colors" name="canson_levels" type="range" min="4" max="12" value="7" class="w-full accent-[var(--primary)]" />
+                </div>
+                <div>
+                  <label for="rng-bgcut" class="flex justify-between text-[var(--muted-foreground)] mb-1">
+                    <span>Corte de Fundo</span>
+                    <span id="val-bgcut" class="font-mono">34</span>
+                  </label>
+                  <input id="rng-bgcut" name="bg_tolerance" type="range" min="0" max="75" value="34" class="w-full accent-[var(--primary)]" />
+                </div>
+              </div>
+
+              <!-- Performance e Instrumento da Estrela -->
+              <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+                <span class="font-semibold block">Modo de Performance da Estrela (Sincronizado à Música)</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-inst="acoustic" type="button" class="inst-btn px-3 py-1.5 rounded-lg border border-[var(--primary)] bg-[var(--background)] font-semibold text-[var(--foreground)] cursor-pointer">🎸 Violão + Canto + Dança</button>
+                  <button data-inst="electric" type="button" class="inst-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">⚡ Guitarra Rock + Pulo</button>
+                  <button data-inst="solo" type="button" class="inst-btn px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">🎤 Cantor(a) Solo Dançando</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PAINEL 2: CÂMERAS VIRTUAIS & ILUMINAÇÃO DE ESTÚDIO -->
+          <div role="tabpanel" id="panel-cam" aria-labelledby="tab-cam" hidden>
+            <div class="p-3.5 space-y-3 text-xs">
+              <div class="space-y-1.5">
+                <span class="font-semibold block">Seletor de Câmera Virtual (ou clique nos blocos da Timeline abaixo)</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-cam="auto" type="button" class="cam-btn px-2.5 py-1.5 rounded-lg border border-[var(--primary)] bg-[var(--background)] font-semibold text-[var(--foreground)] cursor-pointer">Auto-Cut (Timeline)</button>
+                  <button data-cam="wide" type="button" class="cam-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">Geral Master</button>
+                  <button data-cam="punch" type="button" class="cam-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">Punch-in +15%</button>
+                  <button data-cam="singer" type="button" class="cam-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">Close Estrela</button>
+                  <button data-cam="left" type="button" class="cam-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">Dupla Esq.</button>
+                  <button data-cam="right" type="button" class="cam-btn px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">Dupla Dir. (&gt;&lt;)</button>
+                </div>
+              </div>
+
+              <div class="space-y-1.5 pt-2 border-t border-[var(--card-border)]">
+                <span class="font-semibold block">Iluminação Tabletop & Hora do Dia (`in oklab`)</span>
+                <div class="flex gap-1.5">
+                  <button data-sky="day" type="button" class="sky-btn flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">☁️ Dia Nublado</button>
+                  <button data-sky="sunset" type="button" class="sky-btn flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer">🌅 Pôr do Sol</button>
+                  <button data-sky="dusk" type="button" class="sky-btn flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--primary)] bg-[var(--background)] font-semibold text-[var(--foreground)] cursor-pointer">✨ Anoitecer + Bokeh</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PAINEL 3: LETRAS & IMPORTAÇÃO DIRETA DO REA-VIDEO (breakdown.json) -->
+          <div role="tabpanel" id="panel-text" aria-labelledby="tab-text" hidden>
+            <div class="p-3.5 space-y-3 text-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label for="inp-title" class="block font-semibold mb-1">Título na Placa & Bumbo</label>
+                  <input id="inp-title" name="plaque_title" type="text" value="Palavras Ao Vento" maxlength="28" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]" />
+                </div>
+                <div>
+                  <label for="inp-lyric" class="block font-semibold mb-1">Frase Atual no Cartão Pendurado</label>
+                  <input id="inp-lyric" name="lyric_line" type="text" value="Palavras, palavras" maxlength="48" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]" />
+                </div>
+              </div>
+
+              <div class="pt-2 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-semibold block">Clonar Cortes de Qualquer Vídeo (`rea-video`)</span>
+                  <span class="text-[var(--muted-foreground)]">Importe um `breakdown.json` de `out/&lt;video&gt;/` para clonar todos os tempos de corte na timeline!</span>
+                </div>
+                <div>
+                  <input id="file-breakdown" name="breakdown" type="file" accept=".json,application/json" class="visually-hidden" />
+                  <label for="file-breakdown" class="upload-btn px-3 py-1.5 rounded-lg font-bold bg-[var(--background)] border border-[var(--primary)] text-[var(--foreground)] cursor-pointer inline-block">
+                    📂 Importar breakdown.json
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TIMELINE MULTI-PISTA NLE (CORTES CLONADOS + PLAYHEAD INTERATIVO) -->
+        <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold">Timeline de Cortes Clonados (<span id="shot-count">16</span> planos · clique p/ saltar)</span>
+            <span id="timeline-readout" class="font-mono text-[var(--muted-foreground)]">Plano #1 · 0.0s–1.4s</span>
+          </div>
+          <div id="timeline-track" class="relative h-9 rounded-lg bg-[var(--background)] border border-[var(--border)] flex overflow-hidden cursor-pointer"></div>
+        </div>
+
+        <!-- Caixa de comando CLI gerada sob demanda -->
+        <div id="cmd-box" class="hidden p-3 rounded-xl bg-[var(--card)] border border-[var(--primary)] space-y-1.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-[var(--foreground)]">Renderização Full HD 1080×1920 (Headless Chrome CDP + FFmpeg):</span>
+            <button id="btn-close-cmd" type="button" class="text-[var(--muted-foreground)] cursor-pointer">Fechar</button>
+          </div>
+          <pre id="cmd-text" class="p-2 rounded bg-[var(--background)] text-[var(--code-foreground)] font-mono overflow-x-auto text-[11px] select-all"></pre>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <audio id="user-audio" crossorigin="anonymous" loop class="hidden"></audio>
+
+  <script>
+    (() => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const state = {
+        playing: !reducedMotion,
+        deterministic: false,
+        exploded: false,
+        rustic: true,
+        safezone: false,
+        fpsMode: 12,
+        cam: 'auto',
+        sky: 'dusk',
+        inst: 'acoustic',
+        synthOn: false,
+        userAudioActive: false,
+        customLyric: false,
+        mouthY: 325,
+        cansonLevels: 7,
+        bgTolerance: 34,
+        rawMemberImages: {},
+        duration: 40.0,
+        elapsed: 0,
+        lastTs: performance.now(),
+        pendulum: 0,
+        pendulumVel: 0,
+        // Os 16 planos exatos clonados de A Banda de Papel por padrão!
+        shots: [
+          { start: 0.00, end: 1.42, cam: 'wide',   sky: 'day',    lyric: 'Palavras Ao Vento' },
+          { start: 1.42, end: 4.58, cam: 'singer', sky: 'day',    lyric: 'Que o nosso amor pra sempre viva' },
+          { start: 4.58, end: 7.92, cam: 'left',   sky: 'day',    lyric: 'Minha dádiva' },
+          { start: 7.92, end: 11.25, cam: 'wide',  sky: 'day',    lyric: 'Quero poder jurar que essa paixão' },
+          { start: 11.25, end: 13.75, cam: 'singer', sky: 'day',  lyric: 'Jamais será...' },
+          { start: 13.75, end: 21.00, cam: 'wide', sky: 'sunset', lyric: 'Palavras, apenas · Palavras pequenas' },
+          { start: 21.00, end: 22.67, cam: 'punch', sky: 'sunset', lyric: 'Palavras' },
+          { start: 22.67, end: 24.33, cam: 'wide', sky: 'sunset', lyric: 'Palavras' },
+          { start: 24.33, end: 25.92, cam: 'punch', sky: 'sunset', lyric: 'Momento' },
+          { start: 25.92, end: 27.58, cam: 'right', sky: 'dusk',  lyric: 'Momento' },
+          { start: 27.58, end: 29.25, cam: 'left',  sky: 'dusk',  lyric: 'Palavras, palavras' },
+          { start: 29.25, end: 30.92, cam: 'right', sky: 'dusk',  lyric: 'Palavras, palavras', happy: true },
+          { start: 30.92, end: 32.58, cam: 'punch', sky: 'dusk',  lyric: 'Palavras, palavras' },
+          { start: 32.58, end: 34.17, cam: 'right', sky: 'dusk',  lyric: 'Palavras, palavras' },
+          { start: 34.17, end: 37.17, cam: 'singer', sky: 'dusk', lyric: 'Palavras' },
+          { start: 37.17, end: 40.00, cam: 'wide',  sky: 'dusk',  lyric: 'Ao vento' }
+        ]
+      };
+
+      const CAMERAS = {
+        wide:   { label: 'Geral Master',  tx: 0,   ty: 0,   sc: 1.00, closeup: false, color: '#3b82f6' },
+        punch:  { label: 'Punch-in +15%', tx: 0,   ty: -20, sc: 1.16, closeup: false, color: '#8b5cf6' },
+        singer: { label: 'Close Estrela', tx: 40,  ty: -38, sc: 1.56, closeup: true,  color: '#e11d48' },
+        left:   { label: 'Dupla Esq.',    tx: 68,  ty: -32, sc: 1.46, closeup: true,  color: '#f59e0b' },
+        right:  { label: 'Dupla Dir.',    tx: -60, ty: -32, sc: 1.46, closeup: true,  color: '#10b981' }
+      };
+
+      const SKIES = {
+        day:    { bg: 'linear-gradient(to bottom var(--in-oklab), #aeb8bd, #dde3e5)', bokeh: 0, win: '#2b241f' },
+        sunset: { bg: 'linear-gradient(to bottom var(--in-oklab), #a86c58, #e8af82)', bokeh: 0.45, win: '#fbbf24' },
+        dusk:   { bg: 'linear-gradient(to bottom var(--in-oklab), #473852, #c67c5c)', bokeh: 1, win: '#fde047' }
+      };
+
+      const el = (id) => document.getElementById(id);
+      const viewport = el('viewport');
+      const diorama = el('diorama');
+      const planes = [el('plane-z0'), el('plane-z1'), el('plane-z2'), el('plane-z3'), el('plane-z4'), el('plane-z5')];
+      const zOffsets = [-115, -68, -26, 16, 60, 108];
+      const mouths = [el('m-0'), el('m-1'), el('m-2'), el('m-3'), el('m-4')];
+
+      function buildTimelineBar() {
+        const track = el('timeline-track');
+        track.innerHTML = '';
+        el('shot-count').textContent = String(state.shots.length);
+        const total = state.duration || 40.0;
+        state.shots.forEach((s, idx) => {
+          const seg = document.createElement('button');
+          seg.type = 'button';
+          const pct = Math.max(1.2, ((s.end - s.start) / total) * 100);
+          const cInfo = CAMERAS[s.cam] || CAMERAS.wide;
+          seg.style.width = `${pct}%`;
+          seg.style.background = cInfo.color;
+          seg.className = 'h-full border-r border-black/35 text-[10px] font-bold text-white/95 truncate px-1 hover:brightness-110 focus:outline-none';
+          seg.title = `#${idx + 1} ${cInfo.label} (${s.start.toFixed(1)}s–${s.end.toFixed(1)}s)`;
+          seg.textContent = `#${idx + 1}`;
+          seg.addEventListener('click', () => {
+            state.elapsed = s.start + 0.02;
+            state.cam = 'auto';
+            syncShotAtTime(state.elapsed, true);
+          });
+          track.appendChild(seg);
+        });
+        const playhead = document.createElement('div');
+        playhead.id = 'playhead-line';
+        playhead.className = 'absolute top-0 bottom-0 w-[2px] bg-white shadow pointer-events-none';
+        track.appendChild(playhead);
+      }
+
+      function applySky(skyKey) {
+        const s = SKIES[skyKey] || SKIES.dusk;
+        el('sky-bg').style.background = s.bg;
+        el('bokeh-layer').style.opacity = String(s.bokeh);
+        ['win-1', 'win-2', 'win-3', 'win-4'].forEach((w) => el(w).setAttribute('fill', s.win));
+        document.querySelectorAll('.sky-btn').forEach((b) => {
+          const on = b.dataset.sky === skyKey;
+          b.className = `sky-btn flex-1 px-2.5 py-1.5 rounded-lg border bg-[var(--background)] cursor-pointer ${on ? 'border-[var(--primary)] font-semibold text-[var(--foreground)]' : 'border-[var(--border)] text-[var(--muted-foreground)]'}`;
+        });
+      }
+
+      function setCamera(camKey, boilX = 0, boilY = 0) {
+        if (state.exploded) return;
+        const c = CAMERAS[camKey] || CAMERAS.wide;
+        viewport.classList.toggle('closeup-shot', Boolean(c.closeup));
+        diorama.style.transform = `scale(${c.sc}) translate(${(c.tx + boilX).toFixed(2)}px, ${(c.ty + boilY).toFixed(2)}px)`;
+        el('hud-cam').textContent = c.label;
+      }
+
+      function setInstrument(instKey) {
+        state.inst = instKey;
+        el('inst-acoustic').style.display = instKey === 'acoustic' ? 'block' : 'none';
+        el('inst-electric').style.display = instKey === 'electric' ? 'block' : 'none';
+        el('handheld-mic').style.display = instKey === 'solo' ? 'block' : 'none';
+        el('stand-mic').style.display = instKey === 'solo' ? 'none' : 'block';
+        document.querySelectorAll('.inst-btn').forEach((b) => {
+          const on = b.dataset.inst === instKey;
+          b.className = `inst-btn px-3 py-1.5 rounded-lg border bg-[var(--background)] cursor-pointer ${on ? 'border-[var(--primary)] font-semibold text-[var(--foreground)]' : 'border-[var(--border)] text-[var(--muted-foreground)]'}`;
+        });
+      }
+
+      function setMouth(idx) {
+        for (let i = 0; i < mouths.length; i++) {
+          mouths[i].style.display = i === idx ? 'block' : 'none';
+        }
+      }
+
+      // =========================================================================
+      // CONVERSOR BROWSER PRO: SILHUETA FACETADA + LAB/CANSON + DIE-CUT TRIPLO
+      // =========================================================================
+      function processPhotoPro(img, levels, bgTol) {
+        const S = 220;
+        const src = document.createElement('canvas');
+        src.width = S; src.height = S;
+        const sctx = src.getContext('2d', { willReadFrequently: true });
+
+        const minSide = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+        const sx = ((img.naturalWidth || img.width) - minSide) * 0.5;
+        const sy = ((img.naturalHeight || img.height) - minSide) * 0.2;
+        sctx.drawImage(img, sx, sy, minSide, minSide, 18, 18, S - 36, S - 36);
+
+        const idata = sctx.getImageData(0, 0, S, S);
+        const d = idata.data;
+        const corners = [[20, 20], [S - 21, 20], [20, S - 21], [S - 21, S - 21]];
+        let bgR = 0, bgG = 0, bgB = 0;
+        corners.forEach(([x, y]) => {
+          const k = (y * S + x) * 4;
+          bgR += d[k]; bgG += d[k + 1]; bgB += d[k + 2];
+        });
+        bgR /= 4; bgG /= 4; bgB /= 4;
+
+        // Máscara poligonal de 16 facetas estilo tesoura
+        const pCan = document.createElement('canvas');
+        pCan.width = S; pCan.height = S;
+        const pctx = pCan.getContext('2d', { willReadFrequently: true });
+        pctx.beginPath();
+        const sides = 16;
+        for (let i = 0; i < sides; i++) {
+          const a = (i / sides) * Math.PI * 2 - Math.PI / 2;
+          const r = (S * 0.40) * (0.94 + ((i * 5) % 3) * 0.032);
+          const px = S / 2 + Math.cos(a) * r * 0.94;
+          const py = S / 2 + Math.sin(a) * r * 1.04;
+          if (i === 0) pctx.moveTo(px, py); else pctx.lineTo(px, py);
+        }
+        pctx.closePath();
+        pctx.fill();
+        const pMask = pctx.getImageData(0, 0, S, S).data;
+
+        const copy = new Uint8ClampedArray(d);
+        for (let y = 1; y < S - 1; y++) {
+          for (let x = 1; x < S - 1; x++) {
+            const idx = (y * S + x) * 4;
+            if (pMask[idx + 3] < 128) { d[idx + 3] = 0; continue; }
+            const r = copy[idx], g = copy[idx + 1], b = copy[idx + 2];
+            const distC = Math.hypot(x - S / 2, y - S / 2) / (S * 0.41);
+            const bgDist = Math.hypot(r - bgR, g - bgG, b - bgB);
+            if (bgTol > 0 && distC > 0.56 && bgDist < bgTol) { d[idx + 3] = 0; continue; }
+
+            const idxR = (y * S + x + 1) * 4;
+            const idxD = ((y + 1) * S + x) * 4;
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const edge = Math.hypot(
+              lum - (0.299 * copy[idxR] + 0.587 * copy[idxR + 1] + 0.114 * copy[idxR + 2]),
+              lum - (0.299 * copy[idxD] + 0.587 * copy[idxD + 1] + 0.114 * copy[idxD + 2])
+            );
+            const grain = (((x * 19 + y * 37) % 15) - 7) * 1.6;
+            let pr = Math.round(((r + grain) / 255) * levels) / levels * 245 + 8;
+            let pg = Math.round(((g + grain) / 255) * levels) / levels * 241 + 6;
+            let pb = Math.round(((b + grain) / 255) * levels) / levels * 231 + 4;
+            if (edge > 26) { pr *= 0.44; pg *= 0.42; pb *= 0.40; }
+            d[idx] = Math.min(255, Math.max(0, pr));
+            d[idx + 1] = Math.min(255, Math.max(0, pg));
+            d[idx + 2] = Math.min(255, Math.max(0, pb));
+            d[idx + 3] = 255;
+          }
+        }
+        sctx.putImageData(idata, 0, 0);
+
+        const out = document.createElement('canvas');
+        out.width = S; out.height = S;
+        const octx = out.getContext('2d');
+        const dirs = 18;
+
+        // 1. Espessura escura lateral da cartolina
+        octx.save();
+        for (let i = 0; i < dirs; i++) {
+          const a = (i / dirs) * Math.PI * 2;
+          octx.drawImage(src, Math.cos(a) * 7.5 + 1.5, Math.sin(a) * 7.5 + 2);
+        }
+        octx.globalCompositeOperation = 'source-in';
+        octx.fillStyle = '#261f1b';
+        octx.fillRect(0, 0, S, S);
+        octx.restore();
+
+        // 2. Borda grossa creme Canson 300g (#faf4e8)
+        const rim = document.createElement('canvas');
+        rim.width = S; rim.height = S;
+        const rctx = rim.getContext('2d');
+        for (let i = 0; i < dirs; i++) {
+          const a = (i / dirs) * Math.PI * 2;
+          rctx.drawImage(src, Math.cos(a) * 6, Math.sin(a) * 6);
+        }
+        rctx.globalCompositeOperation = 'source-in';
+        rctx.fillStyle = '#faf4e8';
+        rctx.fillRect(0, 0, S, S);
+
+        octx.drawImage(rim, 0, 0);
+        octx.drawImage(src, 0, 0);
+        return out.toDataURL('image/png');
+      }
+
+      function applyMemberPhoto(slotKey, dataUrl) {
+        const slot = el(`head-slot-${slotKey}`);
+        if (!slot) return;
+        const defHead = slot.querySelector('.default-head');
+        if (defHead) defHead.style.display = dataUrl ? 'none' : 'block';
+
+        if (slotKey === 'star') {
+          const wrap = slot.querySelector('.photo-head-wrap');
+          const imgEl = el('star-photo-img');
+          if (dataUrl) {
+            imgEl.setAttribute('href', dataUrl);
+            wrap.classList.remove('hidden');
+            el('plaque-photo').src = dataUrl;
+            el('plaque-photo').classList.remove('hidden');
+            el('plaque-icon').classList.add('hidden');
+          } else {
+            wrap.classList.add('hidden');
+            el('plaque-photo').classList.add('hidden');
+            el('plaque-icon').classList.remove('hidden');
+          }
+        } else {
+          const imgEl = slot.querySelector('.photo-head');
+          if (imgEl) {
+            if (dataUrl) {
+              imgEl.setAttribute('href', dataUrl);
+              imgEl.classList.remove('hidden');
+            } else {
+              imgEl.classList.add('hidden');
+            }
+          }
+        }
+      }
+
+      function refreshSelectedMemberPhoto() {
+        const target = el('sel-target').value;
+        const rawImg = state.rawMemberImages[target];
+        if (!rawImg) return;
+        const dataUrl = processPhotoPro(rawImg, state.cansonLevels, state.bgTolerance);
+        applyMemberPhoto(target, dataUrl);
+      }
+
+      // =========================================================================
+      // MOTOR DE FÍSICA & POSE POR QUADRO ( USADO AO VIVO E NO HEADLESS 1080P! )
+      // =========================================================================
+      function jitter(fInt, salt) {
+        const x = Math.sin(fInt * 12.9898 + salt * 78.233) * 43758.5453;
+        return (x - Math.floor(x)) * 2 - 1;
+      }
+
+      let activeShotIdx = -1;
+      function syncShotAtTime(tSec, force = false) {
+        const loopT = tSec % Math.max(0.5, state.duration);
+        let foundIdx = 0;
+        for (let i = 0; i < state.shots.length; i++) {
+          if (loopT >= state.shots[i].start && loopT < state.shots[i].end) {
+            foundIdx = i;
+            break;
+          }
+        }
+        const ph = el('playhead-line');
+        if (ph) ph.style.left = `${(loopT / Math.max(0.5, state.duration)) * 100}%`;
+
+        if (foundIdx !== activeShotIdx || force) {
+          activeShotIdx = foundIdx;
+          const s = state.shots[foundIdx];
+          el('timeline-readout').textContent = `Plano #${foundIdx + 1} · ${s.start.toFixed(1)}s–${s.end.toFixed(1)}s`;
+          if (state.cam === 'auto') {
+            setCamera(s.cam);
+            if (s.sky) applySky(s.sky);
+            if (!state.customLyric && s.lyric) {
+              el('lyric-text').textContent = s.lyric;
+              el('inp-lyric').value = s.lyric;
+              if (!reducedMotion && !state.deterministic) state.pendulum = -8.0;
+            }
+          }
+        }
+        return state.shots[foundIdx];
+      }
+
+      function applyStageFrame(qFrame, qTime, bass, vocal, currentShot) {
+        const boilAmp = (state.fpsMode < 60 && !reducedMotion) ? (state.rustic ? 0.65 : 0.32) : 0;
+        const bX = jitter(qFrame, 1) * boilAmp;
+        const bY = jitter(qFrame, 2) * boilAmp;
+        const activeCam = state.cam === 'auto' ? (currentShot ? currentShot.cam : 'wide') : state.cam;
+        if (!state.exploded) setCamera(activeCam, bX * 0.5, bY * 0.5);
+        el('lamp-glow').style.opacity = String(0.92 + jitter(qFrame, 9) * 0.06);
+
+        // VU meters
+        const vuB = el('vu-bass'), vuV = el('vu-vocal');
+        if (vuB) vuB.style.height = `${Math.round(8 + bass * 90)}%`;
+        if (vuV) vuV.style.height = `${Math.round(6 + vocal * 92)}%`;
+
+        const mult = state.inst === 'solo' ? 1.55 : (state.inst === 'electric' ? 1.35 : 1.0);
+        const bounceY = -bass * 6.8 * mult + jitter(qFrame, 3) * boilAmp;
+        const swayDeg = Math.sin(qTime * Math.PI * (145.6 / 60)) * 4.2 * mult;
+        const strumDeg = (bass > 0.34 ? 15 : -10) * (qFrame % 2 === 0 ? 1 : 0.65);
+        const stepSide = Math.floor(qTime * (145.6 / 60)) % 2;
+
+        el('star-torso').style.transform = `translateY(${bounceY.toFixed(2)}px) rotate(${swayDeg.toFixed(2)}deg)`;
+        el('star-head').style.transform = `rotate(${(-swayDeg * 0.92 + jitter(qFrame, 4) * boilAmp * 1.4).toFixed(2)}deg) translateY(${(-bass * 2.2).toFixed(2)}px)`;
+
+        // Dança anatômica 2 segmentos (coxa + panturrilha/sapato)
+        el('star-leg-l').style.transform = `rotate(${(stepSide === 0 ? -7 * bass * mult : 2).toFixed(2)}deg)`;
+        el('star-calf-l').style.transform = `rotate(${(stepSide === 0 ? 11 * bass * mult : 0).toFixed(2)}deg)`;
+        el('star-leg-r').style.transform = `rotate(${(stepSide === 1 ? 7 * bass * mult : -2).toFixed(2)}deg)`;
+        el('star-calf-r').style.transform = `rotate(${(stepSide === 1 ? -11 * bass * mult : 0).toFixed(2)}deg)`;
+
+        if (state.inst === 'solo') {
+          el('star-arm-r').style.transform = `rotate(-38deg) translate(-5px, -7px)`;
+          el('star-arm-l').style.transform = `rotate(${(30 + swayDeg * 4.5 + bass * 22).toFixed(2)}deg)`;
+        } else {
+          el('star-arm-r').style.transform = `rotate(${strumDeg.toFixed(2)}deg)`;
+          el('star-arm-l').style.transform = `rotate(${(-bass * 6).toFixed(2)}deg)`;
+        }
+
+        // Posição calibrada da boca + troca de recorte sincronizada à voz
+        el('mouth-anchor').setAttribute('transform', `translate(112, ${state.mouthY})`);
+        if (vocal < 0.16) {
+          setMouth(stepSide === 0 && bass > 0.52 ? 4 : 0);
+        } else if (vocal < 0.38) {
+          setMouth(1);
+        } else if (vocal < 0.68) {
+          setMouth(qFrame % 3 === 0 ? 3 : 2);
+        } else {
+          setMouth(2);
+        }
+
+        const blink = (qFrame % (state.fpsMode * 4)) === 0;
+        el('star-eyes-open').style.display = blink ? 'none' : 'block';
+        el('star-eyes-blink').style.display = blink ? 'block' : 'none';
+
+        el('left-arm').style.transform = `rotate(${(-strumDeg * 0.95).toFixed(2)}deg)`;
+        el('left-torso').style.transform = `translateY(${(-bass * 4).toFixed(2)}px) rotate(${(-swayDeg * 0.65).toFixed(2)}deg)`;
+        el('right-arm').style.transform = `rotate(${(strumDeg * 0.9).toFixed(2)}deg)`;
+        el('right-torso').style.transform = `translateY(${(-bass * 3.4).toFixed(2)}px) rotate(${(swayDeg * 0.7).toFixed(2)}deg)`;
+
+        const happyR = Boolean((currentShot && currentShot.happy) || activeCam === 'right' || bass > 0.74);
+        el('right-face-calm').style.display = happyR ? 'none' : 'block';
+        el('right-face-happy').style.display = happyR ? 'block' : 'none';
+
+        el('drummer-body').style.transform = `translateY(${(-bass * 3.5).toFixed(2)}px)`;
+        el('drumstick-l').style.transform = `rotate(${(stepSide === 0 ? 24 * bass : -11).toFixed(2)}deg)`;
+        el('drumstick-r').style.transform = `rotate(${(stepSide === 1 ? -24 * bass : 11).toFixed(2)}deg)`;
+
+        el('kite-1').style.transform = `translate(${(Math.sin(qTime * 2.1) * 4).toFixed(2)}px, ${(Math.cos(qTime * 2.7) * 3).toFixed(2)}px)`;
+        el('kite-2').style.transform = `translate(${(Math.cos(qTime * 1.9) * -4.5).toFixed(2)}px, ${(Math.sin(qTime * 2.4) * 3.5).toFixed(2)}px)`;
+        el('kite-3').style.transform = `translate(${(Math.sin(qTime * 2.5) * 3.2).toFixed(2)}px, ${(Math.cos(qTime * 2.0) * -3).toFixed(2)}px)`;
+        el('laundry').style.transform = `rotate(${(Math.sin(qTime * 2.4) * 1.8).toFixed(2)}deg)`;
+      }
+
+      // =========================================================================
+      // API PÚBLICA DETERMINÍSTICA PARA O RENDERIZADOR HEADLESS CHROME 1080x1920!
+      // =========================================================================
+      window.__PAPERCRAFT_PRO__ = {
+        enterHeadless1080(cfg) {
+          state.deterministic = true;
+          state.playing = false;
+          document.body.classList.add('headless-1080');
+          if (cfg.title) {
+            el('plaque-title').textContent = cfg.title;
+            el('drum-line-1').textContent = cfg.title.slice(0, 9).toUpperCase();
+            el('drum-line-2').textContent = cfg.title.slice(9, 18).trim().toUpperCase() || 'AO VIVO';
+          }
+          if (cfg.instrument) setInstrument(cfg.instrument);
+          if (typeof cfg.rustic === 'boolean') {
+            state.rustic = cfg.rustic;
+            viewport.classList.toggle('mode-rustic', state.rustic);
+          }
+          if (cfg.mouthY) state.mouthY = cfg.mouthY;
+          if (cfg.starPhotoDataUrl) {
+            applyMemberPhoto('star', cfg.starPhotoDataUrl);
+          }
+          if (cfg.shots && cfg.shots.length) {
+            state.shots = cfg.shots;
+            state.duration = cfg.shots[cfg.shots.length - 1].end || cfg.duration || 12.0;
+          }
+          return true;
+        },
+        seekFrame(frame24, bassVal, vocalVal, lyricOverride) {
+          const qFrame12 = Math.floor(frame24 / 2);
+          const qTime = qFrame12 / 12.0;
+          const realT = frame24 / 24.0;
+          state.elapsed = realT;
+          const shot = syncShotAtTime(realT, true);
+          if (lyricOverride !== undefined && lyricOverride !== null) {
+            el('lyric-text').textContent = lyricOverride;
+          }
+          el('lyric-card').style.transform = `translateX(-50%) rotate(-0.8deg)`;
+          applyStageFrame(qFrame12, qTime, bassVal, vocalVal, shot);
+          return true;
+        }
+      };
+
+      // =========================================================================
+      // WEB AUDIO (FFT REAL + SYNTH ACÚSTICO) & LOOP DE TEMPO REAL
+      // =========================================================================
+      let audioCtx = null, analyser = null, freqData = null, mediaSource = null, lastStep8 = -1;
+      const CHORDS = [[220, 261.63, 329.63], [174.61, 220, 261.63], [261.63, 329.63, 392], [196, 246.94, 392]];
+
+      function ensureAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      function playSynthStep(step8) {
+        if (!state.synthOn || state.userAudioActive) return;
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const s = step8 % 8;
+        const ch = CHORDS[Math.floor(step8 / 8) % CHORDS.length];
+        if (s === 0 || s === 3 || s === 4) {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = 'triangle';
+          const kick = s !== 3;
+          o.frequency.setValueAtTime(kick ? 116 : 168, now);
+          o.frequency.exponentialRampToValueAtTime(kick ? 45 : 74, now + 0.09);
+          g.gain.setValueAtTime(kick ? 0.18 : 0.08, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          o.connect(g).connect(audioCtx.destination);
+          o.start(now); o.stop(now + 0.12);
+        }
+        if (s === 0 || s === 2 || s === 5 || s === 6) {
+          ch.forEach((f, idx) => {
+            const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = 'triangle';
+            const t0 = now + idx * 0.014;
+            o.frequency.setValueAtTime(f, t0);
+            g.gain.setValueAtTime(0.04, t0);
+            g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.24);
+            o.connect(g).connect(audioCtx.destination);
+            o.start(t0); o.stop(t0 + 0.25);
+          });
+        }
+      }
+
+      function formatTC(sec) {
+        const s = Math.floor(sec % 60);
+        const m = Math.floor((sec / 60) % 60);
+        const f = Math.floor((sec * 24) % 24);
+        return `00:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}:${String(f).padStart(2, '0')}`;
+      }
+
+      function tick(ts) {
+        if (state.deterministic) return;
+        const dt = Math.min(0.1, (ts - state.lastTs) / 1000);
+        state.lastTs = ts;
+        if (state.playing) state.elapsed += dt;
+
+        const fps = state.fpsMode;
+        const qFrame = Math.floor(state.elapsed * fps);
+        const qTime = fps >= 60 ? state.elapsed : qFrame / fps;
+
+        el('hud-tc').textContent = formatTC(state.elapsed % Math.max(1, state.duration));
+        el('hud-fps').textContent = `${fps}fps`;
+
+        const springF = -38 * state.pendulum - 6.5 * state.pendulumVel;
+        state.pendulumVel += springF * dt;
+        state.pendulum += state.pendulumVel * dt;
+        const qPend = fps >= 60 ? state.pendulum : Math.round(state.pendulum * 2) / 2;
+        el('lyric-card').style.transform = `translateX(-50%) rotate(${(-0.8 + qPend).toFixed(2)}deg)`;
+
+        let bass = 0, vocal = 0;
+        if (state.userAudioActive && analyser && freqData) {
+          analyser.getByteFrequencyData(freqData);
+          let bSum = 0, vSum = 0;
+          for (let i = 1; i <= 6; i++) bSum += freqData[i];
+          for (let i = 8; i <= 36; i++) vSum += freqData[i];
+          bass = Math.min(1, bSum / (6 * 215));
+          vocal = Math.min(1, vSum / (29 * 165));
+        } else if (state.playing) {
+          const bp = (qTime * (145.6 / 60)) % 1;
+          bass = Math.pow(Math.max(0, 1 - bp * 2.1), 1.8);
+          vocal = (Math.sin(qTime * 3.4) * 0.5 + 0.5) * (0.45 + 0.55 * Math.abs(Math.sin(qTime * 7.2)));
+        }
+
+        const step8 = Math.floor(state.elapsed * (145.6 / 60) * 2);
+        if (state.playing && step8 !== lastStep8) {
+          lastStep8 = step8;
+          playSynthStep(step8);
+        }
+
+        const curShot = syncShotAtTime(state.elapsed);
+        applyStageFrame(qFrame, qTime, bass, vocal, curShot);
+        requestAnimationFrame(tick);
+      }
+
+      // =========================================================================
+      // ABAS ACESSÍVEIS (Selection follows focus + ArrowLeft/ArrowRight)
+      // =========================================================================
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      const panels = [el('panel-cast'), el('panel-cam'), el('panel-text')];
+      function selectTab(targetTab, moveFocus = false) {
+        tabs.forEach((t, i) => {
+          const active = t === targetTab;
+          t.setAttribute('aria-selected', String(active));
+          t.tabIndex = active ? 0 : -1;
+          t.classList.toggle('text-[var(--muted-foreground)]', !active);
+          panels[i].hidden = !active;
+        });
+        if (moveFocus) targetTab.focus();
+      }
+      tabs.forEach((t, idx) => {
+        t.addEventListener('click', () => selectTab(t));
+        t.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const next = (idx + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+            selectTab(tabs[next], true);
+          }
+        });
+      });
+
+      // =========================================================================
+      // EVENTOS DE CONTROLES & IMPORTAÇÃO/EXPORTAÇÃO PROFISSIONAL
+      // =========================================================================
+      el('file-photo').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const target = el('sel-target').value;
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          state.rawMemberImages[target] = img;
+          const dataUrl = processPhotoPro(img, state.cansonLevels, state.bgTolerance);
+          applyMemberPhoto(target, dataUrl);
+          if (target === 'star') {
+            state.cam = 'singer';
+            setCamera('singer');
+          }
+          el('live-status').textContent = `✨ Foto convertida em Canson 300g aplicada em: ${target.toUpperCase()}`;
+          URL.revokeObjectURL(url);
+        };
+        img.src = url;
+      });
+
+      el('btn-reset-member').addEventListener('click', () => {
+        const target = el('sel-target').value;
+        delete state.rawMemberImages[target];
+        applyMemberPhoto(target, null);
+        el('live-status').textContent = `Boneco padrão restaurado em: ${target}`;
+      });
+
+      el('rng-mouth-y').addEventListener('input', (e) => {
+        state.mouthY = Number(e.target.value);
+        el('val-mouth-y').textContent = String(state.mouthY);
+      });
+      el('rng-colors').addEventListener('input', (e) => {
+        state.cansonLevels = Number(e.target.value);
+        el('val-colors').textContent = String(state.cansonLevels);
+        refreshSelectedMemberPhoto();
+      });
+      el('rng-bgcut').addEventListener('input', (e) => {
+        state.bgTolerance = Number(e.target.value);
+        el('val-bgcut').textContent = String(state.bgTolerance);
+        refreshSelectedMemberPhoto();
+      });
+
+      el('file-audio').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        ensureAudio();
+        const a = el('user-audio');
+        a.src = URL.createObjectURL(file);
+        if (!mediaSource) {
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          freqData = new Uint8Array(analyser.frequencyBinCount);
+          mediaSource = audioCtx.createMediaElementSource(a);
+          mediaSource.connect(analyser);
+          analyser.connect(audioCtx.destination);
+        }
+        state.userAudioActive = true;
+        state.synthOn = false;
+        state.playing = true;
+        el('btn-play').textContent = 'Pausar';
+        el('btn-synth').textContent = '🔊 Música Ativa';
+        a.play();
+        el('live-status').textContent = `🎵 Sincronia FFT ativa: ${file.name}`;
+      });
+
+      el('file-breakdown').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          const rawShots = data.shots || [];
+          if (!rawShots.length) throw new Error('Sem shots');
+          const rot = ['wide', 'singer', 'left', 'punch', 'right'];
+          state.shots = rawShots.map((s, i) => ({
+            start: Number(s.start || 0),
+            end: Number(s.end || 2),
+            cam: (i === 0 || i === rawShots.length - 1) ? 'wide' : rot[i % rot.length],
+            sky: i < rawShots.length * 0.35 ? 'day' : (i < rawShots.length * 0.65 ? 'sunset' : 'dusk'),
+            lyric: (s.description || '').slice(0, 34) || `Plano #${i + 1}`
+          }));
+          state.duration = state.shots[state.shots.length - 1].end;
+          state.elapsed = 0;
+          state.cam = 'auto';
+          buildTimelineBar();
+          el('live-status').textContent = `📂 Clonados ${state.shots.length} planos (${state.duration.toFixed(1)}s) do rea-video!`;
+        } catch {
+          el('live-status').textContent = '⚠️ Arquivo JSON inválido para breakdown do rea-video';
+        }
+      });
+
+      el('btn-play').addEventListener('click', () => {
+        state.playing = !state.playing;
+        el('btn-play').textContent = state.playing ? 'Pausar' : 'Tocar';
+        if (state.userAudioActive) {
+          const a = el('user-audio');
+          if (state.playing) a.play(); else a.pause();
+        }
+      });
+
+      el('btn-synth').addEventListener('click', () => {
+        if (state.userAudioActive) {
+          const a = el('user-audio');
+          if (a.paused) { a.play(); el('btn-synth').textContent = '🔊 Música Ativa'; }
+          else { a.pause(); el('btn-synth').textContent = '🔇 Música Pausada'; }
+          return;
+        }
+        state.synthOn = !state.synthOn;
+        if (state.synthOn) ensureAudio();
+        el('btn-synth').textContent = state.synthOn ? '🔊 Groove 146 BPM: On' : '🔊 Groove 146 BPM: Off';
+      });
+
+      el('btn-craft').addEventListener('click', () => {
+        state.rustic = !state.rustic;
+        viewport.classList.toggle('mode-rustic', state.rustic);
+        el('btn-craft').textContent = state.rustic ? 'Maquete Rústica' : 'Editorial Limpo';
+      });
+
+      el('btn-fps').addEventListener('click', () => {
+        state.fpsMode = state.fpsMode === 12 ? 10 : (state.fpsMode === 10 ? 60 : 12);
+        el('btn-fps').textContent = ({ 12: '12 fps (Em 2)', 10: '10 fps (Dragonframe)', 60: '60 fps (Digital)' })[state.fpsMode];
+      });
+
+      el('btn-safezone').addEventListener('click', () => {
+        state.safezone = !state.safezone;
+        el('safezone-overlay').classList.toggle('hidden', !state.safezone);
+      });
+
+      el('btn-explode').addEventListener('click', () => {
+        state.exploded = !state.exploded;
+        diorama.classList.toggle('exploded', state.exploded);
+        el('btn-explode').textContent = state.exploded ? 'Voltar p/ Câmera' : 'Camadas 3D';
+        if (state.exploded) {
+          diorama.style.transform = 'rotateY(-29deg) rotateX(13deg) scale(0.72)';
+          planes.forEach((p, i) => { p.style.transform = `translateZ(${zOffsets[i]}px)`; });
+        } else {
+          planes.forEach((p) => { p.style.transform = 'translateZ(0px)'; });
+          syncShotAtTime(state.elapsed, true);
+        }
+      });
+
+      document.querySelectorAll('.inst-btn').forEach((b) => b.addEventListener('click', () => setInstrument(b.dataset.inst)));
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.cam = btn.dataset.cam;
+          document.querySelectorAll('.cam-btn').forEach((b) => {
+            const on = b === btn;
+            b.className = `cam-btn px-2.5 py-1.5 rounded-lg border bg-[var(--background)] cursor-pointer ${on ? 'border-[var(--primary)] font-semibold text-[var(--foreground)]' : 'border-[var(--border)] text-[var(--muted-foreground)]'}`;
+          });
+          if (state.cam !== 'auto') setCamera(state.cam);
+        });
+      });
+      document.querySelectorAll('.sky-btn').forEach((b) => b.addEventListener('click', () => { state.sky = b.dataset.sky; applySky(state.sky); }));
+
+      el('inp-title').addEventListener('input', (e) => {
+        const v = e.target.value.trim() || 'Sem Título';
+        el('plaque-title').textContent = v;
+        el('drum-line-1').textContent = v.slice(0, 9).toUpperCase();
+        el('drum-line-2').textContent = v.slice(9, 18).trim().toUpperCase() || 'AO VIVO';
+      });
+      el('inp-lyric').addEventListener('input', (e) => {
+        state.customLyric = e.target.value.trim().length > 0;
+        el('lyric-text').textContent = e.target.value || '…';
+        if (!reducedMotion) state.pendulum = -7.0;
+      });
+
+      el('btn-export-yaml').addEventListener('click', () => {
+        const title = el('inp-title').value.trim() || 'Papercraft Pro';
+        const lyric = el('inp-lyric').value.trim() || 'Palavras ao vento';
+        const yaml = [
+          'batch_name: meu_lote_pro',
+          'defaults:',
+          '  breakdown: out/abandadepapel/breakdown.json',
+          `  instrument: ${state.inst}`,
+          '  duration: 15.0',
+          'videos:',
+          '  - id: video_pro_01',
+          `    title: "${title.replace(/"/g, '')}"`,
+          '    photo: assets/minha_foto.jpg',
+          '    audio: inbox/minha_musica.mp3',
+          '    lyrics:',
+          `      - "${lyric.replace(/"/g, '')}"`
+        ].join('\n');
+        const blob = new Blob([yaml], { type: 'text/yaml;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'lote_papercraft_pro.yaml';
+        a.click();
+        el('live-status').textContent = '💾 Manifesto lote_papercraft_pro.yaml exportado!';
+      });
+
+      el('btn-render-cmd').addEventListener('click', () => {
+        const title = (el('inp-title').value.trim() || 'Papercraft Pro').replace(/"/g, '');
+        el('cmd-text').textContent = `.\\.venv\\Scripts\\python.exe scripts\\render_papercraft_mp4.py --photo assets\\minha_foto.jpg --audio inbox\\musica.mp3 --breakdown out\\abandadepapel\\breakdown.json --instrument ${state.inst} --title "${title}" -o remakes\\clipe_1080p.mp4`;
+        el('cmd-box').classList.remove('hidden');
+      });
+      el('btn-close-cmd').addEventListener('click', () => el('cmd-box').classList.add('hidden'));
+
+      buildTimelineBar();
+      applySky(state.sky);
+      syncShotAtTime(0, true);
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
+
