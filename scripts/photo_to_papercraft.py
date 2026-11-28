@@ -1,24 +1,25 @@
 r"""
-Conversor Profissional Foto Real -> Papercraft v3 Neural (`photo_to_papercraft.py`).
+Conversor Artístico Foto Real -> Boneco de Papel ("Estilo Banda de Papel") v4 (`photo_to_papercraft.py`).
 
-Correções estruturais definitivas:
-  1. TRAVA ANTI-ABERRAÇÃO: Nunca recorta uma cena inteira num círculo quando não há rosto
-     humano real (`valid_head = False` quando YuNet não acha rosto real);
-  2. DETECÇÃO MULTI-ROSTO (`detect_all_faces_and_landmarks`): Se a foto tiver 1, 2, 3 ou 4+
-     pessoas (ex.: banda, dupla, família), isola CADA ROSTO SEPARADAMENTE da esquerda para a
-     direita, para distribuir cada pessoa num integrante diferente da banda!
-  3. REMOÇÃO NEURAL DE FUNDO (`rvm_mobilenetv3_fp32.onnx`): Arranca 100% da parede/fundo da
-     foto preservando exatamente o contorno real do cabelo, orelhas e maxilar + corte anatômico
-     limpo na altura do queixo/pescoço (zero "bolacha redonda com fundo atrás"!);
-  4. MODO FOTO REAL INTEIRA EM CAMADAS (`extract_full_photo_papercraft_layers`): Separa a(s)
-     pessoa(s) inteira(s) (com a própria roupa e corpo reais da foto!) do fundo real da foto,
-     estiliza ambos em papel Canson 300g com borda `#faf4e8` e devolve coordenadas exatas dos
-     lábios para animar a própria foto real sem colar cabeça em bonequinho!
+Em vez de recortar e colar uma foto realista crua sobre um boneco (efeito JibJab), este motor
+transforma cada pessoa real da foto em um **Boneco de Papel Recortado Autêntico** pertencente ao
+mesmo universo visual da banda:
+  1. Extrai o DNA Visual de cada pessoa detectada pelo YuNet + RVM:
+     - `skin_hex`: tom real de pele calibrado p/ papel Canson (aplicado na cabeça, pescoço, braços e mãos!);
+     - `hair_hex` + `hair_style` (`curly_afro`, `curly_long`, `long_straight`, `short_tuft`, `buzz`):
+       mede volume da coroa e laterais da cabeça para construir o cabelo em camadas de papel recortado;
+     - `has_beard` + `has_mustache`: detecta barba/bigode reais comparando luminância do maxilar/buço com a pele;
+     - `shirt_hex` + `undershirt_hex`: extrai as cores reais da roupa do tronco da pessoa na foto;
+     - `plaque_thumb_b64`: miniatura quadrada da foto real para o selo do álbum na placa superior
+       (exatamente como no vídeo original de A Banda de Papel!).
+  2. Gera também um avatar PNG (`<saida>.png`) já desenhado como **Boneco de Papel Chibi** para o
+     Media Pool / Reference Viewer, além do modo `extract_full_photo_papercraft_layers` para cenas inteiras.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 
@@ -28,11 +29,22 @@ os.environ.setdefault("OMP_NUM_THREADS", "2")
 from pathlib import Path
 import cv2
 import numpy as np
+from PIL import Image, ImageDraw
 
 
 YUNET_DEFAULT = Path.home() / ".cache" / "rea-video" / "models" / "face_detection_yunet_2023mar.onnx"
 VOLLARE_ROOT = Path(os.environ.get("VOLLARE_ROOT", r"L:\vollare-studio"))
 RVM_DEFAULT = Path(os.environ.get("RVM_MODEL_PATH", str(VOLLARE_ROOT / "nucleo" / "modelos" / "rvm_mobilenetv3_fp32.onnx")))
+
+
+def _bgr_to_hex(bgr_triplet: np.ndarray | tuple[float, float, float]) -> str:
+    b, g, r = [int(np.clip(round(float(c)), 0, 255)) for c in bgr_triplet]
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def _hex_to_rgb(h: str) -> tuple[int, int, int]:
+    s = h.lstrip("#")
+    return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
 
 
 def detect_all_faces_and_landmarks(bgr: np.ndarray) -> list[dict]:
@@ -56,11 +68,13 @@ def detect_all_faces_and_landmarks(bgr: np.ndarray) -> list[dict]:
                         continue
                     re_x, re_y = float(f[4] * inv), float(f[5] * inv)
                     le_x, le_y = float(f[6] * inv), float(f[7] * inv)
+                    nt_x, nt_y = float(f[8] * inv), float(f[9] * inv)
                     rm_x, rm_y = float(f[10] * inv), float(f[11] * inv)
                     lm_x, lm_y = float(f[12] * inv), float(f[13] * inv)
                     results.append(
                         {
                             "box": (fx, fy, fw, fh),
+                            "nose": (nt_x, nt_y),
                             "mouth": ((rm_x + lm_x) * 0.5, (rm_y + lm_y) * 0.5),
                             "mouth_w": float(np.hypot(lm_x - rm_x, lm_y - rm_y)),
                             "eyes": ((re_x + le_x) * 0.5, (re_y + le_y) * 0.5),
@@ -74,15 +88,7 @@ def detect_all_faces_and_landmarks(bgr: np.ndarray) -> list[dict]:
     return results
 
 
-def detect_face_and_landmarks(bgr: np.ndarray) -> dict | None:
-    faces = detect_all_faces_and_landmarks(bgr)
-    if not faces:
-        return None
-    return max(faces, key=lambda r: r["box"][2] * r["box"][3])
-
-
 def _predict_rvm_alpha(bgr: np.ndarray) -> np.ndarray | None:
-    """Roda Robust Video/Portrait Matting em CPU leve (~35ms) para remover 100% do fundo da foto."""
     if not RVM_DEFAULT.is_file():
         return None
     try:
@@ -109,186 +115,199 @@ def _predict_rvm_alpha(bgr: np.ndarray) -> np.ndarray | None:
         return None
 
 
-def crop_head_with_alpha(bgr: np.ndarray, full_alpha: np.ndarray | None, face_info: dict) -> tuple[np.ndarray, np.ndarray, dict]:
-    """Recorta apenas cabeça + cabelo + orelhas de UMA pessoa real, zerando ombros/fundo."""
+def _sample_patch_median(bgr: np.ndarray, x0: float, y0: float, x1: float, y1: float, fallback_bgr: tuple[int, int, int]) -> np.ndarray:
     h, w = bgr.shape[:2]
-    fx, fy, fw, fh = face_info["box"]
-    mx_abs, my_abs = face_info["mouth"]
-    ex_abs, ey_abs = face_info["eyes"]
+    ix0, ix1 = int(np.clip(round(x0), 0, w - 1)), int(np.clip(round(x1), 1, w))
+    iy0, iy1 = int(np.clip(round(y0), 0, h - 1)), int(np.clip(round(y1), 1, h))
+    if ix1 <= ix0 + 1 or iy1 <= iy0 + 1:
+        return np.array(fallback_bgr, dtype=np.float32)
+    patch = bgr[iy0:iy1, ix0:ix1].reshape(-1, 3)
+    return np.median(patch, axis=0).astype(np.float32)
 
-    # Caixa centrada no rosto com folga p/ cabelo em cima e corte logo abaixo do queixo!
-    cx = fx + fw * 0.5
-    chin_y = max(fy + fh, my_abs + fh * 0.24)
-    top_y = max(0.0, fy - fh * 0.58)
-    bot_y = min(float(h), chin_y + fh * 0.08)
-    box_h = max(32.0, bot_y - top_y)
-    box_w = box_h * 0.96
-    x0 = int(max(0, round(cx - box_w * 0.5)))
-    x1 = int(min(w, round(cx + box_w * 0.5)))
-    y0 = int(round(top_y))
-    y1 = int(round(bot_y))
 
-    crop_bgr = bgr[y0:y1, x0:x1].copy()
-    ch, cw = crop_bgr.shape[:2]
+def _extract_single_person_dna(bgr: np.ndarray, alpha: np.ndarray | None, face: dict) -> dict:
+    """Converte as feições reais de uma pessoa em parâmetros artísticos de Boneco de Papel."""
+    h, w = bgr.shape[:2]
+    fx, fy, fw, fh = face["box"]
+    ex, ey = face["eyes"]
+    nx, ny = face.get("nose", (fx + fw * 0.5, fy + fh * 0.56))
+    mx, my = face["mouth"]
 
-    # Máscara anatômica de cabeça/cabelo (impede que o peito/camisa ou pessoas vizinhas entrem!)
-    anat = np.zeros((ch, cw), dtype=np.uint8)
-    f_cx = int(np.clip(cx - x0, 0, cw - 1))
-    f_cy = int(np.clip((fy + fh * 0.36) - y0, 0, ch - 1))
-    rx = int(max(12, fw * 0.78))
-    ry = int(max(14, (y1 - y0) * 0.48))
-    cv2.ellipse(anat, (f_cx, f_cy), (rx, ry), 0, 0, 360, 255, -1)
-    # Garante corte limpo abaixo do queixo
-    chin_cut_y = int(np.clip(chin_y - y0 + fh * 0.04, 8, ch))
-    anat[chin_cut_y:, :] = 0
+    # 1. Tom real da pele (testa + maçãs do rosto), suavizado p/ paleta pastel-quente de cartolina Canson!
+    p_forehead = _sample_patch_median(bgr, fx + fw * 0.30, fy + fh * 0.10, fx + fw * 0.70, fy + fh * 0.26, (150, 178, 215))
+    p_cheek_l = _sample_patch_median(bgr, fx + fw * 0.14, ey + fh * 0.08, fx + fw * 0.34, my - fh * 0.04, (150, 178, 215))
+    p_cheek_r = _sample_patch_median(bgr, fx + fw * 0.66, ey + fh * 0.08, fx + fw * 0.86, my - fh * 0.04, (150, 178, 215))
+    raw_skin_bgr = np.median(np.vstack([p_forehead, p_cheek_l, p_cheek_r]), axis=0)
+    # Aquece e ilumina sutilmente como cartolina fosca (evita sombra cinza de foto)
+    paper_skin_bgr = np.clip(raw_skin_bgr * np.array([0.94, 1.02, 1.08]) + np.array([14.0, 16.0, 18.0]), 55, 244)
+    skin_luma = float(0.114 * raw_skin_bgr[0] + 0.587 * raw_skin_bgr[1] + 0.299 * raw_skin_bgr[2])
 
-    if full_alpha is not None:
-        crop_rvm = full_alpha[y0:y1, x0:x1]
-        _, bin_rvm = cv2.threshold(crop_rvm, 115, 255, cv2.THRESH_BINARY)
-        head_mask = cv2.bitwise_and(bin_rvm, anat)
-    else:
-        # Fallback GrabCut estritamente ancorado no rosto real detectado
-        gc = np.full((ch, cw), cv2.GC_BGD, dtype=np.uint8)
-        gc[anat > 0] = cv2.GC_PR_FGD
-        core_rx = int(max(8, fw * 0.36))
-        core_ry = int(max(10, fh * 0.46))
-        core_cy = int(np.clip((fy + fh * 0.48) - y0, 0, ch - 1))
-        cv2.ellipse(gc, (f_cx, core_cy), (core_rx, core_ry), 0, 0, 360, cv2.GC_FGD, -1)
-        bgd_m = np.zeros((1, 65), np.float64)
-        fgd_m = np.zeros((1, 65), np.float64)
-        try:
-            cv2.grabCut(crop_bgr, gc, None, bgd_m, fgd_m, 4, cv2.GC_INIT_WITH_MASK)
-            head_mask = np.where((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
-            head_mask = cv2.bitwise_and(head_mask, anat)
-        except Exception:
-            head_mask = anat
+    # 2. Cor e estilo do cabelo real (analisando coroa acima da testa + volume lateral via RVM)
+    crown_patch = _sample_patch_median(bgr, fx + fw * 0.20, max(0, fy - fh * 0.36), fx + fw * 0.80, max(2, fy + fh * 0.02), (28, 30, 36))
+    hair_bgr = np.clip(crown_patch * 0.85, 16, 210)
 
-    # Se a máscara ficou vazia, usa a elipse justa do próprio rosto/cabelo (NUNCA o quadro inteiro!)
-    if np.count_nonzero(head_mask) < (ch * cw * 0.08):
-        head_mask = np.zeros((ch, cw), dtype=np.uint8)
-        cv2.ellipse(head_mask, (f_cx, int(np.clip((fy + fh * 0.44) - y0, 0, ch - 1))), (int(fw * 0.56), int(fh * 0.66)), 0, 0, 360, 255, -1)
+    hair_style = "short_tuft"
+    if alpha is not None:
+        top_y0 = int(max(0, round(fy - fh * 0.55)))
+        top_y1 = int(max(top_y0 + 4, round(fy + fh * 0.15)))
+        side_x0 = int(max(0, round(fx - fw * 0.45)))
+        side_x1 = int(min(w, round(fx + fw * 1.45)))
+        hair_band = alpha[top_y0:top_y1, side_x0:side_x1]
+        fg_top_ratio = float(np.mean(hair_band > 128)) if hair_band.size else 0.0
 
-    meta = {
-        "face_detected": True,
-        "valid_head": True,
-        "mouth_x_norm": float(np.clip((mx_abs - x0) / max(1, cw), 0.25, 0.75)),
-        "mouth_y_norm": float(np.clip((my_abs - y0) / max(1, ch), 0.45, 0.90)),
-        "mouth_width_norm": float(np.clip(face_info["mouth_w"] / max(1, cw), 0.12, 0.45)),
-        "eye_line_y_norm": float(np.clip((ey_abs - y0) / max(1, ch), 0.20, 0.68)),
+        low_y0 = int(min(h - 4, round(fy + fh * 0.55)))
+        low_y1 = int(min(h, round(fy + fh * 1.10)))
+        low_band_l = alpha[low_y0:low_y1, int(max(0, fx - fw * 0.42)) : int(max(2, fx + fw * 0.05))]
+        low_band_r = alpha[low_y0:low_y1, int(min(w - 2, fx + fw * 0.95)) : int(min(w, fx + fw * 1.42))]
+        side_long = (float(np.mean(low_band_l > 128)) if low_band_l.size else 0.0) + (float(np.mean(low_band_r > 128)) if low_band_r.size else 0.0)
+
+        # Mede textura/cachos na coroa do cabelo
+        crown_gray = cv2.cvtColor(
+            bgr[int(max(0, fy - fh * 0.45)) : int(max(4, fy + fh * 0.05)), int(max(0, fx)) : int(min(w, fx + fw))],
+            cv2.COLOR_BGR2GRAY,
+        ) if (fy > 8 and fw > 12) else np.zeros((8, 8), dtype=np.uint8)
+        curl_tex = float(cv2.Laplacian(crown_gray, cv2.CV_32F).std()) if crown_gray.size > 16 else 0.0
+
+        if side_long > 0.95:
+            hair_style = "curly_long" if curl_tex > 18.0 else "long_straight"
+        elif fg_top_ratio > 0.54 or curl_tex > 16.0:
+            hair_style = "curly_afro"
+        elif fg_top_ratio < 0.22:
+            hair_style = "buzz"
+        else:
+            hair_style = "short_tuft"
+
+    # 3. Detecção de Barba e Bigode reais (comparando luminância do queixo/buço com a bochecha/testa!)
+    jaw_patch = _sample_patch_median(bgr, fx + fw * 0.26, my + fh * 0.10, fx + fw * 0.74, fy + fh * 0.98, tuple(raw_skin_bgr))
+    lip_upper = _sample_patch_median(bgr, mx - fw * 0.18, ny + fh * 0.04, mx + fw * 0.18, my - fh * 0.03, tuple(raw_skin_bgr))
+    jaw_luma = float(0.114 * jaw_patch[0] + 0.587 * jaw_patch[1] + 0.299 * jaw_patch[2])
+    must_luma = float(0.114 * lip_upper[0] + 0.587 * lip_upper[1] + 0.299 * lip_upper[2])
+
+    has_beard = (skin_luma - jaw_luma) > 16.0
+    has_mustache = has_beard or ((skin_luma - must_luma) > 18.0)
+    beard_bgr = np.clip(np.minimum(hair_bgr, jaw_patch * 0.80), 18, 95)
+
+    # 4. Cores reais da roupa no tronco logo abaixo do pescoço (centro = camiseta, laterais = camisa/jaqueta aberta!)
+    torso_y0 = min(h - 8, fy + fh * 1.25)
+    torso_y1 = min(h - 2, fy + fh * 2.05)
+    shirt_center = _sample_patch_median(bgr, fx + fw * 0.30, torso_y0, fx + fw * 0.70, torso_y1, (34, 34, 38))
+    shirt_side_l = _sample_patch_median(bgr, max(0, fx - fw * 0.45), torso_y0, fx + fw * 0.15, torso_y1, tuple(shirt_center))
+    shirt_side_r = _sample_patch_median(bgr, fx + fw * 0.85, torso_y0, min(w, fx + fw * 1.45), torso_y1, tuple(shirt_center))
+    shirt_outer = np.median(np.vstack([shirt_side_l, shirt_side_r]), axis=0)
+    has_overshirt = float(np.linalg.norm(shirt_outer - shirt_center)) > 28.0
+
+    return {
+        "skin_hex": _bgr_to_hex(paper_skin_bgr),
+        "hair_hex": _bgr_to_hex(hair_bgr),
+        "hair_style": hair_style,
+        "has_beard": bool(has_beard),
+        "has_mustache": bool(has_mustache),
+        "beard_hex": _bgr_to_hex(beard_bgr),
+        "shirt_hex": _bgr_to_hex(np.clip(shirt_center, 22, 235)),
+        "overshirt_hex": _bgr_to_hex(np.clip(shirt_outer, 25, 240)) if has_overshirt else "",
     }
-    return crop_bgr, head_mask, meta
+
+
+def _draw_chibi_puppet_avatar(dna: dict, out_png: Path, size: int = 512) -> None:
+    """Desenha um avatar PNG 512x512 do personagem já transformado em Boneco de Papel Fofo (para o Media Pool!)."""
+    im = Image.new("RGBA", (size, size), (222, 228, 230, 255))
+    dr = ImageDraw.Draw(im)
+
+    skin = _hex_to_rgb(dna["skin_hex"])
+    hair = _hex_to_rgb(dna["hair_hex"])
+    beard = _hex_to_rgb(dna["beard_hex"])
+    shirt = _hex_to_rgb(dna["shirt_hex"])
+    over = _hex_to_rgb(dna["overshirt_hex"]) if dna.get("overshirt_hex") else None
+    shd = (18, 15, 13, 215)
+
+    cx, cy = size // 2, int(size * 0.50)
+
+    # Sombra e Tronco arredondado
+    dr.rounded_rectangle((cx - 110 + 6, cy + 88 + 7, cx + 110 + 6, size + 20), radius=42, fill=shd)
+    dr.rounded_rectangle((cx - 110, cy + 88, cx + 110, size + 20), radius=42, fill=shirt)
+    if over:
+        dr.polygon([(cx - 112, cy + 92), (cx - 42, cy + 92), (cx - 52, size), (cx - 118, size)], fill=over)
+        dr.polygon([(cx + 42, cy + 92), (cx + 112, cy + 92), (cx + 118, size), (cx + 52, size)], fill=over)
+
+    # Cabelo de fundo (para curly_afro / long)
+    hs = dna.get("hair_style", "short_tuft")
+    if hs == "curly_afro":
+        puffs = [(-92, -38, 66), (-68, -96, 72), (0, -116, 78), (68, -96, 72), (92, -38, 66), (-98, 18, 56), (98, 18, 56)]
+        for px, py, pr in puffs:
+            dr.ellipse((cx + px - pr + 5, cy + py - pr + 6, cx + px + pr + 5, cy + py + pr + 6), fill=shd)
+        for px, py, pr in puffs:
+            dr.ellipse((cx + px - pr, cy + py - pr, cx + px + pr, cy + py + pr), fill=hair)
+    elif hs in ("long_straight", "curly_long"):
+        dr.rounded_rectangle((cx - 118 + 5, cy - 110 + 6, cx + 118 + 5, cy + 125 + 6), radius=58, fill=shd)
+        dr.rounded_rectangle((cx - 118, cy - 110, cx + 118, cy + 125), radius=58, fill=hair)
+
+    # Pescoço + Cabeça redonda fofa (mesmo tom de pele!)
+    dr.rounded_rectangle((cx - 28, cy + 62, cx + 28, cy + 112), radius=14, fill=skin)
+    dr.ellipse((cx - 96 + 5, cy - 88 + 6, cx + 96 + 5, cy + 88 + 6), fill=shd)
+    dr.ellipse((cx - 96, cy - 88, cx + 96, cy + 88), fill=skin)
+
+    # Barba suave de papel recortado na mandíbula
+    if dna.get("has_beard"):
+        dr.chord((cx - 92, cy - 58, cx + 92, cy + 90), start=12, end=168, fill=beard)
+        dr.ellipse((cx - 56, cy + 14, cx + 56, cy + 68), fill=skin)
+
+    # Franja / topo de cabelo em papel
+    if hs == "curly_afro":
+        for px, py, pr in [(-52, -78, 38), (0, -88, 42), (52, -78, 38)]:
+            dr.ellipse((cx + px - pr, cy + py - pr, cx + px + pr, cy + py + pr), fill=hair)
+    elif hs == "buzz":
+        dr.chord((cx - 96, cy - 92, cx + 96, cy + 40), start=190, end=350, fill=hair)
+    else:
+        for px, py, pr in [(-46, -74, 42), (6, -86, 48), (52, -70, 38)]:
+            dr.ellipse((cx + px - pr, cy + py - pr, cx + px + pr, cy + py + pr), fill=hair)
+
+    # Olhinhos ovais pretos + bochechas rosadas + bigode + boca bordô limpa (SEM borda branca!)
+    dr.ellipse((cx - 44, cy - 22, cx - 26, cy + 4), fill=(22, 19, 18))
+    dr.ellipse((cx + 26, cy - 22, cx + 44, cy + 4), fill=(22, 19, 18))
+    cheek = (min(255, skin[0] + 22), max(60, skin[1] - 26), max(60, skin[2] - 24))
+    dr.ellipse((cx - 64, cy + 6, cx - 34, cy + 24), fill=cheek)
+    dr.ellipse((cx + 34, cy + 6, cx + 64, cy + 24), fill=cheek)
+
+    if dna.get("has_mustache"):
+        dr.chord((cx - 34, cy + 14, cx + 34, cy + 42), start=180, end=360, fill=beard)
+    dr.ellipse((cx - 22, cy + 30, cx + 22, cy + 62), fill=(112, 28, 28))
+
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    im.save(out_png)
+
+
+def _make_plaque_thumbnail_b64(bgr: np.ndarray, face: dict) -> str:
+    h, w = bgr.shape[:2]
+    fx, fy, fw, fh = face["box"]
+    cx, cy = fx + fw * 0.5, fy + fh * 0.65
+    side = max(fw, fh) * 2.4
+    x0 = int(max(0, round(cx - side * 0.5)))
+    y0 = int(max(0, round(cy - side * 0.45)))
+    x1 = int(min(w, round(x0 + side)))
+    y1 = int(min(h, round(y0 + side)))
+    crop = cv2.resize(bgr[y0:y1, x0:x1], (96, 96), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    return f"data:image/jpeg;base64,{base64.b64encode(buf.tobytes()).decode('ascii')}" if ok else ""
 
 
 def stylize_canson_paper(canvas_bgr: np.ndarray, k_colors: int = 10) -> np.ndarray:
     h, w = canvas_bgr.shape[:2]
     ep = cv2.edgePreservingFilter(canvas_bgr, flags=cv2.RECURS_FILTER, sigma_s=38, sigma_r=0.30)
     smooth = cv2.bilateralFilter(ep, d=7, sigmaColor=42, sigmaSpace=42)
-
     lab = cv2.cvtColor(smooth, cv2.COLOR_BGR2LAB)
     pixels = lab.reshape((-1, 3)).astype(np.float32)
     criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 18, 0.9)
     _, labels, centers = cv2.kmeans(pixels, k_colors, None, criteria, 2, cv2.KMEANS_PP_CENTERS)
     quant_lab = centers[labels.flatten()].reshape(lab.shape).astype(np.uint8)
     poster_bgr = cv2.cvtColor(quant_lab, cv2.COLOR_LAB2BGR)
-
-    warm = np.clip(
-        poster_bgr.astype(np.float32) * np.array([0.95, 0.99, 1.03]) + np.array([4.0, 6.0, 9.0]),
-        0,
-        255,
-    )
-
+    warm = np.clip(poster_bgr.astype(np.float32) * np.array([0.95, 0.99, 1.03]) + np.array([4.0, 6.0, 9.0]), 0, 255)
     gray = cv2.cvtColor(smooth, cv2.COLOR_BGR2GRAY).astype(np.float32)
-    g1 = cv2.GaussianBlur(gray, (3, 3), 0.7)
-    g2 = cv2.GaussianBlur(gray, (9, 9), 2.1)
-    dog = g1 - g2
-    ink_strength = np.clip((-dog - 3.4) / 10.5, 0.0, 0.55)[:, :, None]
-    charcoal_col = np.array([28.0, 32.0, 40.0])[None, None, :]
-    styled = warm * (1.0 - ink_strength) + charcoal_col * ink_strength
-
+    dog = cv2.GaussianBlur(gray, (3, 3), 0.7) - cv2.GaussianBlur(gray, (9, 9), 2.1)
+    ink_strength = np.clip((-dog - 3.4) / 10.5, 0.0, 0.52)[:, :, None]
+    styled = warm * (1.0 - ink_strength) + np.array([24.0, 26.0, 32.0])[None, None, :] * ink_strength
     rng = np.random.default_rng(19)
     fine_noise = rng.integers(-4, 5, (h, w, 1), dtype=np.int16)
     return np.clip(styled.astype(np.int16) + fine_noise, 0, 255).astype(np.uint8)
-
-
-def build_diecut_cardstock(styled_bgr: np.ndarray, raw_alpha: np.ndarray) -> np.ndarray:
-    """Facetiza suavemente o contorno real do cabelo/rosto e adiciona borda fina Canson `#faf4e8`."""
-    h, w = styled_bgr.shape[:2]
-    ref_s = min(h, w)
-
-    mask = cv2.morphologyEx(raw_alpha, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9)))
-    cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    alpha = np.zeros_like(mask)
-    if cnts:
-        largest = max(cnts, key=cv2.contourArea)
-        poly = cv2.approxPolyDP(largest, max(1.8, ref_s * 0.0045), True)
-        cv2.fillPoly(alpha, [poly], 255)
-    else:
-        alpha = mask
-
-    border_px = max(5, round(ref_s * 0.018))
-    thick_px = max(2, round(ref_s * 0.005))
-
-    k_border = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (border_px * 2 + 1, border_px * 2 + 1))
-    raw_border = cv2.dilate(alpha, k_border)
-    cnts_b, _ = cv2.findContours(raw_border, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    mask_border = np.zeros_like(alpha)
-    if cnts_b:
-        poly_b = cv2.approxPolyDP(max(cnts_b, key=cv2.contourArea), max(1.8, ref_s * 0.004), True)
-        cv2.fillPoly(mask_border, [poly_b], 255)
-    else:
-        mask_border = raw_border
-
-    mask_outer = cv2.dilate(mask_border, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
-    M_thick = np.float32([[1, 0, thick_px], [0, 1, thick_px + 1]])
-    mask_thickness = cv2.warpAffine(mask_outer, M_thick, (w, h))
-
-    out_bgra = np.zeros((h, w, 4), dtype=np.uint8)
-    out_bgra[mask_thickness > 0] = (138, 154, 168, 255)
-    out_bgra[mask_outer > 0] = (28, 33, 40, 255)
-    out_bgra[mask_border > 0] = (232, 244, 250, 255)
-    crease = cv2.dilate(alpha, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))) > alpha
-    out_bgra[crease] = (185, 198, 208, 255)
-
-    fg_idx = alpha > 0
-    out_bgra[fg_idx, :3] = styled_bgr[fg_idx]
-    out_bgra[fg_idx, 3] = 255
-    return out_bgra
-
-
-def _render_single_face_cutout(bgr: np.ndarray, full_alpha: np.ndarray | None, face_info: dict, out_png: Path, size: int = 512, k_colors: int = 10) -> dict:
-    crop_bgr, head_mask, meta = crop_head_with_alpha(bgr, full_alpha, face_info)
-    pad = int(round(size * 0.08))
-    inner = size - pad * 2
-
-    ch, cw = crop_bgr.shape[:2]
-    scale = min(inner / max(1, cw), inner / max(1, ch))
-    nw, nh = max(16, int(round(cw * scale))), max(16, int(round(ch * scale)))
-    ox = pad + (inner - nw) // 2
-    oy = pad + (inner - nh) // 2
-
-    canvas_bgr = np.full((size, size, 3), 240, dtype=np.uint8)
-    canvas_mask = np.zeros((size, size), dtype=np.uint8)
-    canvas_bgr[oy : oy + nh, ox : ox + nw] = cv2.resize(crop_bgr, (nw, nh), interpolation=cv2.INTER_AREA)
-    canvas_mask[oy : oy + nh, ox : ox + nw] = cv2.resize(head_mask, (nw, nh), interpolation=cv2.INTER_NEAREST)
-
-    styled = stylize_canson_paper(canvas_bgr, k_colors=k_colors)
-    out_bgra = build_diecut_cardstock(styled, canvas_mask)
-
-    final_mx = (ox + meta["mouth_x_norm"] * nw) / size
-    final_my = (oy + meta["mouth_y_norm"] * nh) / size
-    final_mw = (meta["mouth_width_norm"] * nw) / size
-
-    out_png.parent.mkdir(parents=True, exist_ok=True)
-    ok, encoded = cv2.imencode(".png", out_bgra)
-    if not ok:
-        raise RuntimeError("Falha ao salvar PNG de cabeça recortada.")
-    encoded.tofile(str(out_png))
-    return {
-        "path": str(out_png),
-        "mouth_x_norm": round(float(final_mx), 4),
-        "mouth_y_norm": round(float(final_my), 4),
-        "mouth_width_norm": round(float(final_mw), 4),
-    }
 
 
 def photo_to_papercraft(
@@ -299,11 +318,8 @@ def photo_to_papercraft(
     remove_uniform_bg: bool = True,
 ) -> tuple[Path, dict]:
     """
-    Extrai rostos humanos reais em cartolina Canson sem fundo!
-    - Se houver múltiplos rostos (ex.: banda/dupla), salva o principal em `output_path`
-      e os demais em `<stem>_member_2.png`..`4.png`, registrando todos em `.meta.json`!
-    - Se NÃO houver nenhum rosto humano real (ex.: print aberto de cenário/animação),
-      marca `face_detected: False` e `valid_head: False` para NUNCA colar a cena na cara de um boneco!
+    Converte Foto Real em DNA Artístico de Boneco de Papel (`puppet_dna` p/ 1..4 músicos)
+    + Avatar PNG já no estilo Chibi de Papel (zero colagem de foto crua na cara!).
     """
     raw = cv2.imdecode(np.fromfile(str(input_path), dtype=np.uint8), cv2.IMREAD_COLOR)
     if raw is None:
@@ -311,65 +327,57 @@ def photo_to_papercraft(
 
     faces = detect_all_faces_and_landmarks(raw)
     if not faces:
-        # TRAVA ANTI-ABERRAÇÃO: Não inventa cabeça redonda com cena inteira dentro!
         meta_none = {
             "source": str(input_path),
             "size": size,
             "face_detected": False,
             "valid_head": False,
             "faces_count": 0,
-            "members": [],
+            "puppet_dna": {},
+            "plaque_thumb_b64": "",
             "mouth_x_norm": 0.5,
             "mouth_y_norm": 0.69,
             "mouth_width_norm": 0.2,
         }
-        meta_path = output_path.with_suffix(".meta.json")
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        meta_path.write_text(json.dumps(meta_none, indent=2, ensure_ascii=False), encoding="utf-8")
+        output_path.with_suffix(".meta.json").write_text(json.dumps(meta_none, indent=2, ensure_ascii=False), encoding="utf-8")
         return output_path, meta_none
 
     full_alpha = _predict_rvm_alpha(raw) if remove_uniform_bg else None
 
-    # Escolhe o maior rosto como vocalista ('star') e só usa rostos adicionais se tiverem escala de co-protagonista (ignora figurantes desfocados no fundo!)
     star_face = max(faces, key=lambda r: r["box"][2] * r["box"][3])
     star_w = star_face["box"][2]
     others = [f for f in faces if f is not star_face and f["box"][2] >= star_w * 0.48 and f["score"] >= 0.82][:3]
     ordered = [star_face] + others
     slot_names = ["star", "left", "right", "drummer"]
 
-    members_meta: list[dict] = []
-    star_res: dict = {}
+    puppet_dna: dict[str, dict] = {}
     for idx, f_info in enumerate(ordered):
         slot = slot_names[idx]
-        target_png = output_path if idx == 0 else output_path.with_name(f"{output_path.stem}_{slot}.png")
-        info = _render_single_face_cutout(raw, full_alpha, f_info, target_png, size=size, k_colors=k_colors)
-        info["slot"] = slot
-        members_meta.append(info)
-        if idx == 0:
-            star_res = info
+        puppet_dna[slot] = _extract_single_person_dna(raw, full_alpha, f_info)
+
+    # Desenha avatar PNG no estilo Boneco de Papel Fofo (para exibição limpa no estúdio!)
+    _draw_chibi_puppet_avatar(puppet_dna["star"], output_path, size=size)
+    plaque_b64 = _make_plaque_thumbnail_b64(raw, star_face)
 
     meta_out = {
         "source": str(input_path),
         "size": size,
         "face_detected": True,
         "valid_head": True,
-        "faces_count": len(faces),
-        "members": members_meta,
-        "mouth_x_norm": star_res["mouth_x_norm"],
-        "mouth_y_norm": star_res["mouth_y_norm"],
-        "mouth_width_norm": star_res["mouth_width_norm"],
+        "faces_count": len(ordered),
+        "puppet_dna": puppet_dna,
+        "plaque_thumb_b64": plaque_b64,
+        "mouth_x_norm": 0.5,
+        "mouth_y_norm": 0.69,
+        "mouth_width_norm": 0.2,
     }
-    meta_path = output_path.with_suffix(".meta.json")
-    meta_path.write_text(json.dumps(meta_out, indent=2, ensure_ascii=False), encoding="utf-8")
+    output_path.with_suffix(".meta.json").write_text(json.dumps(meta_out, indent=2, ensure_ascii=False), encoding="utf-8")
     return output_path, meta_out
 
 
 def extract_full_photo_papercraft_layers(input_path: Path, out_dir: Path, target_w: int = 1080, target_h: int = 1920) -> dict:
-    """
-    Modo FOTO REAL INTEIRA -> Diorama Papercraft 2.5D:
-    Mantém o próprio corpo, roupa e pose reais da(s) pessoa(s) da foto!
-    Separa Pessoa(s) (Z-Foreground com borda Canson `#faf4e8`) do Fundo Real da Foto (Z-Background Canson).
-    """
+    """Modo Cena Fotográfica Inteira estilizada em Papel Canson com sombra preta de recorte (sem borda branca!)."""
     raw = cv2.imdecode(np.fromfile(str(input_path), dtype=np.uint8), cv2.IMREAD_COLOR)
     if raw is None:
         raise ValueError(f"Não foi possível abrir a imagem: {input_path}")
@@ -382,14 +390,12 @@ def extract_full_photo_papercraft_layers(input_path: Path, out_dir: Path, target
     y0 = max(0, int((nh - target_h) * 0.25))
     scene_bgr = resized[y0 : y0 + target_h, x0 : x0 + target_w].copy()
 
-    # Estiliza cena inteira em papel Canson (em meia resolução p/ velocidade e memória baixa, depois escala)
     half_bgr = cv2.resize(scene_bgr, (target_w // 2, target_h // 2), interpolation=cv2.INTER_AREA)
     styled_half = stylize_canson_paper(half_bgr, k_colors=11)
     styled_full = cv2.resize(styled_half, (target_w, target_h), interpolation=cv2.INTER_LINEAR)
 
-    # Fundo desfocado artístico para paralaxe 2.5D
     bg_blur = cv2.GaussianBlur(styled_full, (25, 25), 7.0)
-    bg_dark = cv2.convertScaleAbs(bg_blur, alpha=0.88, beta=-6)
+    bg_dark = cv2.convertScaleAbs(bg_blur, alpha=0.84, beta=-8)
 
     rvm_alpha = _predict_rvm_alpha(scene_bgr)
     has_fg_layer = False
@@ -398,14 +404,18 @@ def extract_full_photo_papercraft_layers(input_path: Path, out_dir: Path, target
         _, bin_fg = cv2.threshold(rvm_alpha, 115, 255, cv2.THRESH_BINARY)
         fg_cov = float(np.count_nonzero(bin_fg)) / float(target_w * target_h)
         if 0.03 <= fg_cov <= 0.96:
-            fg_half = cv2.resize(bin_fg, (target_w // 2, target_h // 2), interpolation=cv2.INTER_NEAREST)
-            card_half = build_diecut_cardstock(styled_half, fg_half)
-            fg_bgra = cv2.resize(card_half, (target_w, target_h), interpolation=cv2.INTER_LINEAR)
+            # Sombra preta dura de recorte de papel (fiel ao original, sem borda branca!)
+            M_shd = np.float32([[1, 0, 7], [0, 1, 8]])
+            shd_mask = cv2.warpAffine(bin_fg, M_shd, (target_w, target_h))
+            fg_bgra[shd_mask > 0] = (14, 12, 10, 210)
+            fg_idx = bin_fg > 0
+            fg_bgra[fg_idx, :3] = styled_full[fg_idx]
+            fg_bgra[fg_idx, 3] = 255
             has_fg_layer = True
 
     faces = detect_all_faces_and_landmarks(scene_bgr)
     mouth_xy = None
-    mouth_w = 56.0
+    mouth_w = 52.0
     if faces:
         best_f = max(faces, key=lambda r: r["box"][2] * r["box"][3])
         mouth_xy = (float(best_f["mouth"][0]), float(best_f["mouth"][1]))
@@ -434,22 +444,16 @@ def extract_full_photo_papercraft_layers(input_path: Path, out_dir: Path, target
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Converte foto real em recorte PNG Papercraft Stop-Motion v3 Neural.")
+    parser = argparse.ArgumentParser(description="Converte foto real em Boneco de Papel v4 (Estilo Banda de Papel).")
     parser.add_argument("input", type=Path, help="Caminho da foto real (JPG/PNG/WebP)")
     parser.add_argument("-o", "--output", type=Path, default=Path("assets/papercraft_cutout.png"), help="PNG de saída")
-    parser.add_argument("--size", type=int, default=512, help="Resolução quadrada do recorte (padrão: 512)")
-    parser.add_argument("--colors", type=int, default=10, help="Camadas de cor Canson LAB (padrão: 10)")
-    parser.add_argument("--keep-bg", action="store_true", help="Desativar recorte neural RVM")
+    parser.add_argument("--size", type=int, default=512, help="Resolução quadrada do avatar (padrão: 512)")
+    parser.add_argument("--colors", type=int, default=10, help="Camadas Canson LAB")
+    parser.add_argument("--keep-bg", action="store_true", help="Desativar RVM")
     args = parser.parse_args()
 
-    saved, meta = photo_to_papercraft(
-        args.input,
-        args.output,
-        size=args.size,
-        k_colors=args.colors,
-        remove_uniform_bg=not args.keep_bg,
-    )
-    print(f"Salvo: {saved.resolve()} | Rostos reais detectados: {meta.get('faces_count', 0)}")
+    saved, meta = photo_to_papercraft(args.input, args.output, size=args.size, k_colors=args.colors, remove_uniform_bg=not args.keep_bg)
+    print(f"Boneco de papel salvo: {saved.resolve()} | Pessoas convertidas: {meta.get('faces_count', 0)}")
 
 
 if __name__ == "__main__":

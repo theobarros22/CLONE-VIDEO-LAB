@@ -102,22 +102,13 @@
     }
     .diorama.exploded .z-tag { opacity: 1; }
 
-    /* Sombras físicas calibradas por camada Z (Softbox topo-esquerdo 3800K) */
-    .cut-far { filter: drop-shadow(2px 3.5px 2.5px rgba(20, 12, 8, 0.38)); }
-    .cut-mid {
-      filter: drop-shadow(-1.2px -1.2px 0px rgba(252, 247, 238, 0.85))
-              drop-shadow(3px 5px 3px rgba(16, 10, 6, 0.48));
-    }
-    .cut-hero {
-      filter: drop-shadow(-1.5px -1.5px 0px #faf4e8)
-              drop-shadow(3.8px 6.5px 3.8px rgba(14, 8, 4, 0.56));
-    }
-    .cut-piece {
-      filter: drop-shadow(-0.8px -0.8px 0px rgba(252, 247, 238, 0.72))
-              drop-shadow(1.5px 2.4px 1.4px rgba(14, 8, 4, 0.4));
-    }
+    /* Sombras físicas de recorte de papel fieis ao original (sombra escura curta, SEM borda branca de adesivo!) */
+    .cut-far { filter: drop-shadow(1.6px 2.0px 0px rgba(14, 11, 9, 0.72)); }
+    .cut-mid { filter: drop-shadow(2.0px 2.4px 0px rgba(12, 10, 8, 0.82)); }
+    .cut-hero { filter: drop-shadow(2.3px 2.7px 0px rgba(10, 8, 6, 0.88)); }
+    .cut-piece { filter: drop-shadow(1.4px 1.8px 0px rgba(12, 10, 8, 0.82)); }
     .banner-shadow {
-      filter: drop-shadow(3px 6px 4px rgba(14, 8, 4, 0.46));
+      filter: drop-shadow(2.8px 4.2px 2px rgba(10, 8, 6, 0.55));
       transform-origin: 50% -24px;
     }
 
@@ -225,106 +216,89 @@
           <div id="stage-scaler">
             <div id="diorama" class="diorama">
 
-              <!-- Z0: CICLORAMA DE ESTÚDIO + MESA DE MAQUETE + FEIXE SOFTBOX -->
+              <!-- Z0: CICLORAMA SUAVE + PISO DE TÁBUAS CINZA-QUENTE FIEL AO ORIGINAL -->
               <div id="plane-z0" class="z-plane stage-sky rounded-lg overflow-hidden">
                 <div id="sky-bg" class="absolute inset-x-0 top-0 h-[358px] transition-all duration-500"></div>
-                <div class="absolute inset-x-0 bottom-0 h-[194px]" style="background: radial-gradient(ellipse at 40% 14%, #b5ab9d 0%, #82786c 64%, #4b443c 100%); border-top: 2.5px solid #261f1b;"></div>
-                <div id="lamp-glow" class="absolute inset-0 pointer-events-none" style="background: radial-gradient(circle at 16% 10%, rgba(255,245,216,0.26) 0%, transparent 60%);"></div>
-                <span class="z-tag" style="top:8px">Z0 · Ciclorama & Mesa</span>
+                <div class="absolute inset-x-0 bottom-0 h-[194px]" style="background: linear-gradient(to bottom, #b8b5ac 0%, #9c988e 55%, #7e7a71 100%); border-top: 2px solid #181512;">
+                  <div class="w-full h-full opacity-25" style="background: repeating-linear-gradient(to bottom, transparent 0px, transparent 26px, rgba(20,16,12,0.45) 27px);"></div>
+                </div>
+                <div id="lamp-glow" class="absolute inset-0 pointer-events-none" style="background: radial-gradient(circle at 22% 14%, rgba(255,248,225,0.22) 0%, transparent 62%);"></div>
+                <span class="z-tag" style="top:8px">Z0 · Ciclorama & Piso</span>
               </div>
 
-              <!-- Z1: MORROS + MAR + NUVENS TRIPLAS + PIPAS COM FIOS DE NYLON -->
+              <!-- Z1: SOL DE PAPEL + MORROS ARREDONDADOS + MAR AZUL + PIPAS -->
               <div id="plane-z1" class="z-plane dof-far">
                 <svg viewBox="0 0 306 544" class="w-full h-full overflow-visible">
-                  <!-- Fios reais de suspensão presos no teto da maquete -->
-                  <g stroke="rgba(32,24,20,0.44)" stroke-width="0.85">
-                    <line x1="68" y1="0" x2="68" y2="104"/>
-                    <line x1="234" y1="0" x2="234" y2="116"/>
-                    <line class="rustic-detail" x1="88" y1="0" x2="88" y2="156" stroke-dasharray="2.5 2.5"/>
-                    <line class="rustic-detail" x1="194" y1="0" x2="194" y2="164" stroke-dasharray="2.5 2.5"/>
-                  </g>
+                  <!-- Sol redondo creme suave -->
+                  <circle cx="42" cy="112" r="28" fill="#dcd7ad" opacity="0.88" class="cut-far"/>
 
-                  <!-- Nuvens em 3 camadas coladas -->
-                  <g class="cut-mid">
-                    <polygon points="24,112 33,96 50,92 64,82 84,87 99,95 106,111 68,115" fill="#f7f2e8" stroke="#261f1b" stroke-width="1.4"/>
-                    <polygon points="35,113 46,100 66,97 83,101 94,112" fill="#eae1d2"/>
-                    <polygon points="194,128 203,113 220,109 235,100 253,108 265,118 268,129 230,131" fill="#f7f2e8" stroke="#261f1b" stroke-width="1.4"/>
-                  </g>
-
-                  <!-- Morros em cartolina facetada + Cristo + ondas de papel -->
+                  <!-- Morros orgânicos arredondados + Mar azul -->
                   <g class="cut-far">
-                    <polygon id="hill-l" points="-12,312 10,242 35,196 54,186 74,207 99,255 122,312" fill="#587255" stroke="#231d19" stroke-width="1.8"/>
-                    <polygon points="35,196 54,186 66,238 22,278" fill="rgba(255,250,235,0.10)"/>
-                    <path d="M53 172 L53 187 M46 177 L60 177" stroke="#f2ece1" stroke-width="2.3" stroke-linecap="round"/>
-
-                    <polygon id="hill-r" points="182,312 208,246 235,182 256,175 279,205 301,258 318,312" fill="#475e45" stroke="#231d19" stroke-width="1.8"/>
-                    <polygon points="0,288 48,284 98,290 154,284 210,290 262,285 306,288 306,312 0,312" fill="#5e8a9e" stroke="#231d19" stroke-width="1.5"/>
-                    <path d="M18 296 Q42 292 66 296 M140 295 Q168 291 196 295 M232 296 Q258 292 284 296" fill="none" stroke="#dbeafe" stroke-width="1.1" opacity="0.55"/>
+                    <path id="hill-l" d="M-16,306 Q20,175 68,238 Q98,275 128,306 Z" fill="#3a5944"/>
+                    <path id="hill-r" d="M178,306 Q226,188 268,162 Q296,195 320,306 Z" fill="#35523e"/>
+                    <rect x="0" y="252" width="306" height="62" fill="#5284a4"/>
+                    <path d="M-10,262 Q65,246 135,274 L135,314 L-10,314 Z" fill="#4f6d54"/>
                   </g>
 
-                  <!-- Pipas com varetas cruzadas e rabiolas de seda -->
+                  <!-- Pipas losango com rabiolas -->
                   <g id="kite-1" class="cut-mid">
-                    <line x1="60" y1="288" x2="88" y2="166" stroke="#261f1b" stroke-width="1"/>
-                    <polygon points="88,150 100,164 88,178 76,164" fill="#2f9e44" stroke="#faf4e8" stroke-width="1.6"/>
-                    <line x1="88" y1="150" x2="88" y2="178" stroke="#1b2618" stroke-width="0.9"/>
-                    <line x1="76" y1="164" x2="100" y2="164" stroke="#1b2618" stroke-width="0.9"/>
-                    <path d="M88 178 L83 189 L91 198 L84 208 L90 218" fill="none" stroke="#facc15" stroke-width="2.6" stroke-dasharray="4 3"/>
+                    <line x1="20" y1="228" x2="82" y2="118" stroke="#181512" stroke-width="1.1"/>
+                    <polygon points="82,102 95,116 82,130 69,116" fill="#3a8f4c"/>
+                    <line x1="82" y1="102" x2="82" y2="130" stroke="#181512" stroke-width="0.9"/>
+                    <line x1="69" y1="116" x2="95" y2="116" stroke="#181512" stroke-width="0.9"/>
+                    <path d="M82 130 Q78 145 84 160 Q79 174 85 186" fill="none" stroke="#ebd044" stroke-width="2.4" stroke-dasharray="4 3"/>
                   </g>
                   <g id="kite-2" class="cut-mid">
-                    <line x1="166" y1="288" x2="194" y2="172" stroke="#261f1b" stroke-width="1"/>
-                    <polygon points="194,154 208,170 194,186 180,170" fill="#dc2626" stroke="#faf4e8" stroke-width="1.7"/>
-                    <line x1="194" y1="154" x2="194" y2="186" stroke="#450a0a" stroke-width="0.9"/>
-                    <line x1="180" y1="170" x2="208" y2="170" stroke="#450a0a" stroke-width="0.9"/>
-                    <path d="M194 186 L201 196 L192 207 L199 217 L191 227" fill="none" stroke="#fde047" stroke-width="2.8" stroke-dasharray="4 3"/>
+                    <line x1="248" y1="226" x2="210" y2="132" stroke="#181512" stroke-width="1.1"/>
+                    <polygon points="210,116 223,130 210,144 197,130" fill="#c93b2b"/>
+                    <line x1="210" y1="116" x2="210" y2="144" stroke="#181512" stroke-width="0.9"/>
+                    <path d="M210 144 Q216 158 212 174 Q218 188 214 202" fill="none" stroke="#ebd044" stroke-width="2.4" stroke-dasharray="4 3"/>
                   </g>
                   <g id="kite-3" class="cut-mid">
-                    <line x1="224" y1="288" x2="254" y2="154" stroke="#261f1b" stroke-width="1"/>
-                    <polygon points="254,139 264,151 254,163 244,151" fill="#2563eb" stroke="#faf4e8" stroke-width="1.6"/>
-                    <path d="M254 163 L249 173 L257 183" fill="none" stroke="#faf4e8" stroke-width="2.4" stroke-dasharray="3.5 2.5"/>
+                    <line x1="262" y1="215" x2="294" y2="114" stroke="#181512" stroke-width="1.1"/>
+                    <polygon points="294,98 306,112 294,126 282,112" fill="#2f66b3"/>
+                    <path d="M294 126 L290 146 L296 164" fill="none" stroke="#f0ede4" stroke-width="2.2" stroke-dasharray="3 3"/>
                   </g>
                 </svg>
-                <span class="z-tag" style="top:32px">Z1 · Morros & Pipas</span>
+                <span class="z-tag" style="top:32px">Z1 · Sol, Morros & Mar</span>
               </div>
 
-              <!-- Z2: CASINHAS DE LAJE COM TELHADO ONDULADO + CAIXA D'ÁGUA + BOKEH -->
+              <!-- Z2: CASINHAS EMPILHADAS DO MORRO + CAIXA D'ÁGUA (SEM BORDA BRANCA!) -->
               <div id="plane-z2" class="z-plane dof-mid">
                 <svg viewBox="0 0 306 544" class="w-full h-full overflow-visible">
                   <g class="cut-mid">
-                    <!-- 4 Casinhas artesanais ricas -->
-                    <polygon points="8,280 56,279 57,324 7,324" fill="#df9a67" stroke="#231d19" stroke-width="1.7"/>
-                    <polygon points="3,280 32,260 61,280" fill="#9c4221" stroke="#faf4e8" stroke-width="1.4"/>
-                    <polygon points="3,280 32,260 61,280" fill="url(#roof-corrugated)"/>
+                    <!-- Andar de cima das casinhas -->
+                    <rect x="68" y="256" width="44" height="36" fill="#e2be62"/>
+                    <polygon points="64,256 90,242 116,256" fill="#b04328"/>
+                    <rect x="146" y="250" width="42" height="38" fill="#e5c36b"/>
+                    <polygon points="142,250 167,236 192,250" fill="#ad4026"/>
+                    <rect x="214" y="246" width="40" height="38" fill="#dfc06b"/>
+                    <polygon points="210,246 234,233 258,246" fill="#ad4026"/>
 
-                    <polygon points="58,269 114,268 115,324 57,324" fill="#71b6d6" stroke="#231d19" stroke-width="1.7"/>
-                    <polygon points="53,269 86,250 119,269" fill="#b45309" stroke="#faf4e8" stroke-width="1.4"/>
-                    <polygon points="53,269 86,250 119,269" fill="url(#roof-corrugated)"/>
+                    <!-- Andar de baixo das casinhas -->
+                    <rect x="14" y="280" width="52" height="44" fill="#d99b66"/>
+                    <polygon points="10,280 40,265 70,280" fill="#9e3b22"/>
+                    <rect x="94" y="274" width="48" height="48" fill="#e4d9c3"/>
+                    <polygon points="90,274 118,260 146,274" fill="#a83f25"/>
+                    <rect x="158" y="276" width="52" height="46" fill="#d48358"/>
+                    <polygon points="154,276 184,262 214,276" fill="#9c3920"/>
+                    <rect x="224" y="274" width="46" height="48" fill="#cf7e54"/>
 
-                    <polygon points="115,277 172,275 173,324 114,324" fill="#eab34b" stroke="#231d19" stroke-width="1.7"/>
-                    <polygon points="111,277 144,256 177,277" fill="#9a3412" stroke="#faf4e8" stroke-width="1.4"/>
-                    <polygon points="111,277 144,256 177,277" fill="url(#roof-corrugated)"/>
+                    <!-- Janelinhas escuras e azuis -->
+                    <rect id="win-1" x="82" y="265" width="9" height="10" fill="#231f1d"/>
+                    <rect id="win-2" x="160" y="260" width="11" height="10" fill="#2b5592"/>
+                    <rect id="win-3" x="228" y="256" width="8" height="9" fill="#231f1d"/>
+                    <rect id="win-4" x="176" y="288" width="10" height="12" fill="#3a4a5e"/>
 
-                    <polygon points="173,270 231,272 232,324 172,324" fill="#e5989b" stroke="#231d19" stroke-width="1.7"/>
-                    <polygon points="169,271 202,251 236,271" fill="#7c2d12" stroke="#faf4e8" stroke-width="1.4"/>
-                    <polygon points="169,271 202,251 236,271" fill="url(#roof-corrugated)"/>
+                    <!-- Caixa d'água azul à direita -->
+                    <rect x="266" y="232" width="42" height="44" rx="2" fill="#4672a6"/>
+                    <ellipse cx="287" cy="232" rx="22" ry="4" fill="#5b88bd"/>
+                    <rect x="262" y="276" width="46" height="5" fill="#7d7a72"/>
+                    <line x1="270" y1="281" x2="270" y2="324" stroke="#57544e" stroke-width="3.5"/>
 
-                    <!-- Caixa d'água detalhada -->
-                    <polygon points="238,242 291,241 288,280 240,280" fill="#476894" stroke="#231d19" stroke-width="1.8"/>
-                    <line x1="239" y1="255" x2="290" y2="255" stroke="#314b6e" stroke-width="1.8"/>
-                    <line x1="240" y1="268" x2="289" y2="268" stroke="#314b6e" stroke-width="1.8"/>
-                    <polygon points="234,242 264,236 295,242 264,246" fill="#6888b3" stroke="#faf4e8" stroke-width="1.3"/>
-                    <rect x="233" y="280" width="63" height="5.5" fill="#574c43" stroke="#231d19" stroke-width="1.5"/>
-                    <line x1="242" y1="286" x2="242" y2="323" stroke="#231d19" stroke-width="3"/>
-                    <line x1="286" y1="286" x2="286" y2="323" stroke="#231d19" stroke-width="3"/>
-
-                    <!-- Janelas vazadas -->
-                    <rect id="win-1" x="23" y="290" width="11" height="12" fill="#2b241f" stroke="#1c1917" stroke-width="1.2"/>
-                    <rect id="win-2" x="77" y="280" width="12" height="12" fill="#2b241f" stroke="#1c1917" stroke-width="1.2"/>
-                    <rect id="win-3" x="137" y="287" width="12" height="12" fill="#2b241f" stroke="#1c1917" stroke-width="1.2"/>
-                    <rect id="win-4" x="196" y="283" width="12" height="12" fill="#2b241f" stroke="#1c1917" stroke-width="1.2"/>
-
-                    <!-- Mureta rebocada da laje -->
-                    <polygon points="0,318 306,316 306,350 0,350" fill="#d5c8b6" stroke="#231d19" stroke-width="2"/>
-                    <line x1="0" y1="321" x2="306" y2="319" stroke="#faf4e8" stroke-width="1.4" opacity="0.75"/>
+                    <!-- Mureta clara do palco -->
+                    <rect x="0" y="318" width="306" height="36" fill="#dcd9cf"/>
+                    <line x1="0" y1="318" x2="306" y2="318" stroke="#181512" stroke-width="1.8"/>
                   </g>
                 </svg>
                 <div id="bokeh-layer" class="absolute inset-0 opacity-0 pointer-events-none">
@@ -332,336 +306,361 @@
                   <span class="bokeh-light w-6 h-6 left-[84px] top-[272px]"></span>
                   <span class="bokeh-light w-4 h-4 left-[132px] top-[292px]"></span>
                   <span class="bokeh-light w-6 h-6 left-[188px] top-[276px]"></span>
-                  <span class="bokeh-light w-5 h-5 left-[226px] top-[288px]"></span>
-                  <span class="bokeh-light w-4 h-4 left-[264px] top-[285px]"></span>
                 </div>
-                <span class="z-tag" style="top:56px">Z2 · Casinhas & Bokeh</span>
+                <span class="z-tag" style="top:56px">Z2 · Casinhas do Morro</span>
               </div>
 
-              <!-- Z3: VARAL DE ROUPAS COM PREGADORES DE MADEIRA -->
+              <!-- Z3: VARAL DE ROUPAS IDÊNTICO AO ORIGINAL (CAMISETAS C/ MANGAS E PREGADORES AMARELOS) -->
               <div id="plane-z3" class="z-plane dof-mid">
                 <svg viewBox="0 0 306 544" class="w-full h-full overflow-visible">
-                  <line x1="18" y1="202" x2="18" y2="318" stroke="#4a3728" stroke-width="3.4"/>
-                  <line x1="232" y1="204" x2="232" y2="318" stroke="#4a3728" stroke-width="3.4"/>
-                  <path d="M18 210 Q125 223 232 210" fill="none" stroke="#231d19" stroke-width="1.5"/>
-                  <g id="laundry" class="cut-mid" style="transform-origin: 125px 212px;">
-                    <polygon points="26,211 48,212 52,239 44,240 43,225 31,225 29,240 22,239" fill="#c92a2a" stroke="#faf4e8" stroke-width="1.4"/>
-                    <rect x="30" y="207" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
-                    <rect x="42" y="208" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
-
-                    <polygon points="57,214 86,216 90,251 54,249" fill="#f7f2e7" stroke="#231d19" stroke-width="1.5"/>
-                    <rect x="62" y="210" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
-                    <rect x="80" y="211" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
-
-                    <polygon points="94,216 118,217 120,244 92,243" fill="#2563eb" stroke="#faf4e8" stroke-width="1.4"/>
-                    <rect x="104" y="212" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
-
-                    <polygon points="125,217 151,217 154,249 124,248" fill="#e09f24" stroke="#faf4e8" stroke-width="1.4"/>
-                    <rect x="136" y="213" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
-
-                    <polygon points="158,216 191,215 196,250 157,251" fill="#7a9e65" stroke="#faf4e8" stroke-width="1.4"/>
-                    <rect x="173" y="211" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
-
-                    <polygon points="199,213 223,211 226,238 197,239" fill="#db5a8c" stroke="#faf4e8" stroke-width="1.4"/>
-                    <rect x="209" y="208" width="3.2" height="7.5" rx="1" fill="#d6a87c" stroke="#231d19" stroke-width="0.7"/>
+                  <line x1="294" y1="138" x2="294" y2="318" stroke="#4a3728" stroke-width="4"/>
+                  <path d="M0 182 Q150 192 306 176" fill="none" stroke="#1c1815" stroke-width="1.3"/>
+                  <g id="laundry" class="cut-mid" style="transform-origin: 153px 186px;">
+                    <!-- 1. Lençol branco -->
+                    <polygon points="8,183 54,183 57,236 10,238" fill="#e5e5e0"/>
+                    <rect x="13" y="179" width="3.2" height="7" rx="1" fill="#dfc038"/>
+                    <rect x="46" y="179" width="3.2" height="7" rx="1" fill="#dfc038"/>
+                    <!-- 2. Camiseta azul com manguinhas -->
+                    <polygon points="82,185 110,185 118,195 112,201 108,196 110,224 84,225 85,196 80,201 74,195" fill="#3a6db5"/>
+                    <rect x="86" y="181" width="3.2" height="7" rx="1" fill="#dfc038"/>
+                    <rect x="103" y="181" width="3.2" height="7" rx="1" fill="#dfc038"/>
+                    <!-- 3. Toalha amarela com faixa clara -->
+                    <polygon points="128,187 157,187 159,228 129,229" fill="#e8c338"/>
+                    <line x1="129" y1="216" x2="158" y2="215" stroke="#f7eba6" stroke-width="2.5"/>
+                    <rect x="133" y="183" width="3.2" height="7" rx="1" fill="#dfc038"/>
+                    <rect x="150" y="183" width="3.2" height="7" rx="1" fill="#dfc038"/>
+                    <!-- 4. Lençol verde -->
+                    <polygon points="170,186 216,184 219,238 171,240" fill="#6ea66b"/>
+                    <rect x="175" y="182" width="3.2" height="7" rx="1" fill="#dfc038"/>
+                    <rect x="208" y="180" width="3.2" height="7" rx="1" fill="#dfc038"/>
+                    <!-- 5. Camiseta rosa com manguinhas -->
+                    <polygon points="239,182 266,180 275,190 269,197 264,192 268,216 243,218 242,193 237,198 231,191" fill="#db7fa3"/>
+                    <rect x="243" y="178" width="3.2" height="7" rx="1" fill="#dfc038"/>
+                    <rect x="260" y="176" width="3.2" height="7" rx="1" fill="#dfc038"/>
                   </g>
                 </svg>
                 <span class="z-tag" style="top:80px">Z3 · Varal & Pregadores</span>
               </div>
 
-              <!-- Z4: PALCO PRINCIPAL — 4 INTEGRANTES ANATÔMICOS COM SUPORTE A FOTO REAL EM TODOS! -->
+              <!-- Z4: BANDA DE PAPEL CHIBI ORGÂNICA ARREDONDADA (ZERO FOTO CRUA / ZERO BORDA BRANCA!) -->
               <div id="plane-z4" class="z-plane">
                 <svg viewBox="0 0 306 544" class="w-full h-full overflow-visible">
 
-                  <!-- Tapete de feltro vermelho costurado -->
+                  <!-- Tapete oval bordô liso em 2 tons (igualzinho ao original, sem tracejado branco!) -->
+                  <g class="cut-far">
+                    <ellipse cx="153" cy="426" rx="158" ry="30" fill="#7d2424"/>
+                    <ellipse cx="153" cy="426" rx="136" ry="22" fill="#942d2d"/>
+                  </g>
+
+                  <!-- Estrado de madeira da bateria + Banquinhos brancos -->
                   <g class="cut-mid">
-                    <ellipse cx="153" cy="425" rx="132" ry="29" fill="#8b1d1d" stroke="#231d19" stroke-width="2.2"/>
-                    <ellipse cx="153" cy="425" rx="124" ry="24.5" fill="none" stroke="#f3e8d2" stroke-width="1.5" stroke-dasharray="4.5 3.5" opacity="0.8"/>
-                    <ellipse cx="153" cy="425" rx="100" ry="17.5" fill="#a82424" stroke="#691414" stroke-width="1.4"/>
+                    <rect x="132" y="392" width="134" height="18" rx="2" fill="#8b6b42"/>
+                    <line x1="132" y1="400" x2="266" y2="400" stroke="#664d2d" stroke-width="1.4"/>
+                    <!-- Pernas dos banquinhos -->
+                    <line x1="94" y1="382" x2="91" y2="424" stroke="#d9d8d2" stroke-width="3.6" stroke-linecap="round"/>
+                    <line x1="126" y1="382" x2="129" y2="424" stroke="#d9d8d2" stroke-width="3.6" stroke-linecap="round"/>
+                    <line x1="272" y1="384" x2="269" y2="422" stroke="#d9d8d2" stroke-width="3.4" stroke-linecap="round"/>
                   </g>
 
-                  <!-- Oclusão de contato no feltro -->
-                  <g fill="rgba(12, 6, 3, 0.45)">
-                    <ellipse cx="48" cy="425" rx="22" ry="5"/>
-                    <ellipse cx="112" cy="427" rx="25" ry="5.5"/>
-                    <ellipse cx="182" cy="413" rx="30" ry="6"/>
-                    <ellipse cx="248" cy="424" rx="22" ry="5"/>
-                  </g>
-
-                  <!-- C: BATERISTA (Suporta Foto Real slot 'drummer'!) -->
+                  <!-- C: BATERISTA (Traço Chibi Arredondado + Personalizável via DNA!) -->
                   <g id="char-drummer" class="cut-hero">
-                    <g id="drummer-body" style="transform-origin: 182px 362px;">
-                      <polygon points="165,336 199,336 202,374 162,374" fill="#1e3a5f" stroke="#231d19" stroke-width="1.8"/>
-                      <polygon points="174,336 182,345 190,336" fill="#f5f0e6" stroke="#231d19" stroke-width="1.2"/>
-                      <g id="head-slot-drummer">
-                        <g class="default-head">
-                          <polygon points="168,310 175,300 189,300 196,310 195,327 182,334 169,327" fill="#7c4f35" stroke="#231d19" stroke-width="1.8" class="cut-piece"/>
-                          <polygon points="167,312 170,296 185,295 197,300 197,312 187,307 174,308" fill="#191615" stroke="#231d19" stroke-width="1.4" class="cut-piece"/>
-                          <circle cx="177" cy="317" r="1.9" fill="#171717"/>
-                          <circle cx="188" cy="317" r="1.9" fill="#171717"/>
-                          <line x1="178" y1="325" x2="186" y2="325" stroke="#171717" stroke-width="1.8" stroke-linecap="round"/>
-                        </g>
-                        <image class="photo-head hidden cut-piece" x="160" y="290" width="44" height="46" preserveAspectRatio="xMidYMid contain"/>
+                    <g id="drummer-body" style="transform-origin: 198px 352px;">
+                      <rect class="p-shirt" x="179" y="318" width="38" height="42" rx="10" fill="#23324d"/>
+                      <g id="drumstick-l" style="transform-origin: 181px 328px;">
+                        <line x1="150" y1="316" x2="174" y2="334" stroke="#a67c52" stroke-width="2.4" stroke-linecap="round"/>
+                        <line class="p-skin-stroke" x1="181" y1="328" x2="168" y2="338" stroke="#7d563c" stroke-width="8.5" stroke-linecap="round"/>
                       </g>
+                      <g id="drumstick-r" style="transform-origin: 215px 328px;">
+                        <line x1="244" y1="314" x2="220" y2="334" stroke="#a67c52" stroke-width="2.4" stroke-linecap="round"/>
+                        <line class="p-skin-stroke" x1="215" y1="328" x2="228" y2="338" stroke="#7d563c" stroke-width="8.5" stroke-linecap="round"/>
+                      </g>
+                      <!-- Cabeça redonda fofa -->
+                      <ellipse class="p-skin cut-piece" cx="198" cy="296" rx="16.5" ry="16" fill="#7d563c"/>
+                      <path class="p-hair cut-piece" d="M181,294 Q183,275 198,275 Q213,275 215,294 Q205,287 196,289 Q187,288 181,294 Z" fill="#1c1918"/>
+                      <ellipse cx="192" cy="295" rx="1.9" ry="2.6" fill="#141211"/>
+                      <ellipse cx="204" cy="295" rx="1.9" ry="2.6" fill="#141211"/>
+                      <ellipse cx="187" cy="300" rx="2.8" ry="1.6" fill="#9c4843" opacity="0.45"/>
+                      <ellipse cx="209" cy="300" rx="2.8" ry="1.6" fill="#9c4843" opacity="0.45"/>
+                      <line x1="195" y1="303" x2="201" y2="303" stroke="#181412" stroke-width="1.8" stroke-linecap="round"/>
                     </g>
-                    <g id="drumstick-l" style="transform-origin: 166px 346px;">
-                      <path d="M166 346 L152 331" stroke="#7c4f35" stroke-width="5.2" stroke-linecap="round"/>
-                      <line x1="152" y1="331" x2="142" y2="320" stroke="#e6c29f" stroke-width="2.5" stroke-linecap="round"/>
-                      <circle class="rustic-detail" cx="166" cy="346" r="2.5" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
-                    </g>
-                    <g id="drumstick-r" style="transform-origin: 198px 346px;">
-                      <path d="M198 346 L212 331" stroke="#7c4f35" stroke-width="5.2" stroke-linecap="round"/>
-                      <line x1="212" y1="331" x2="222" y2="319" stroke="#e6c29f" stroke-width="2.5" stroke-linecap="round"/>
-                      <circle class="rustic-detail" cx="198" cy="346" r="2.5" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
-                    </g>
-                    <!-- Kit de bateria completo (Crash + Chimbal + Caixa + Surdo + Bumbo) -->
-                    <ellipse cx="152" cy="334" rx="15" ry="3.5" fill="#eab308" stroke="#231d19" stroke-width="1.5"/>
-                    <ellipse cx="152" cy="334" rx="6" ry="1.3" fill="#fef08a"/>
-                    <line x1="152" y1="338" x2="152" y2="408" stroke="#d6d3d1" stroke-width="2.4"/>
-                    <polygon points="199,364 219,364 218,400 200,400" fill="#b91c1c" stroke="#faf4e8" stroke-width="1.5"/>
-                    <rect x="197" y="363" width="23" height="4.5" fill="#f5f0e6" stroke="#231d19" stroke-width="1.2"/>
-                    <circle cx="182" cy="390" r="23.5" fill="#b91c1c" stroke="#231d19" stroke-width="2"/>
-                    <circle cx="182" cy="390" r="19" fill="#f7f2e7" stroke="#231d19" stroke-width="1.4"/>
-                    <text id="drum-line-1" x="182" y="388" text-anchor="middle" font-size="6.4" font-weight="900" fill="#1c1917" font-family="sans-serif">BANDA DE</text>
-                    <text id="drum-line-2" x="182" y="395.5" text-anchor="middle" font-size="6.4" font-weight="900" fill="#991b1b" font-family="sans-serif">PAPEL</text>
+                    <!-- Kit de bateria fiel ao original -->
+                    <line x1="148" y1="302" x2="148" y2="394" stroke="#d8d6ce" stroke-width="2.6"/>
+                    <ellipse cx="148" cy="302" rx="22" ry="3.5" transform="rotate(-8 148 302)" fill="#cbb052"/>
+                    <rect x="148" y="348" width="24" height="14" rx="2" fill="#cf4034"/>
+                    <ellipse cx="160" cy="348" rx="12" ry="3" fill="#e8e5dc"/>
+                    <rect x="228" y="352" width="28" height="38" rx="2" fill="#cf4034"/>
+                    <ellipse cx="242" cy="352" rx="14" ry="3" fill="#e8e5dc"/>
+                    <circle cx="198" cy="376" r="27" fill="#c83a2e"/>
+                    <circle cx="198" cy="376" r="22.5" fill="#eae6dc"/>
+                    <line x1="176" y1="392" x2="168" y2="404" stroke="#1c1918" stroke-width="3.5" stroke-linecap="round"/>
+                    <line x1="220" y1="392" x2="228" y2="404" stroke="#1c1918" stroke-width="3.5" stroke-linecap="round"/>
+                    <text id="drum-line-1" x="198" y="374" text-anchor="middle" font-size="6.8" font-weight="900" fill="#181512" font-family="sans-serif">BANDA DE</text>
+                    <text id="drum-line-2" x="198" y="382" text-anchor="middle" font-size="6.8" font-weight="900" fill="#181512" font-family="sans-serif">PAPEL</text>
                   </g>
 
-                  <!-- B: GUITARRISTA ESQUERDA (Suporta Foto Real slot 'left'!) -->
+                  <!-- B: GUITARRISTA ESQUERDA (Cabelo cacheado em nuvem + Bigode + Guitarra Offset!) -->
                   <g id="char-left" class="cut-hero">
-                    <g id="left-legs" style="transform-origin: 48px 382px;">
-                      <polygon points="36,380 44,380 41,420 33,420" fill="#1e293b" stroke="#231d19" stroke-width="1.6"/>
-                      <polygon points="52,380 60,380 63,420 55,420" fill="#1e293b" stroke="#231d19" stroke-width="1.6"/>
-                      <polygon points="29,419 43,419 44,425 28,425" fill="#171717" stroke="#faf4e8" stroke-width="0.9"/>
-                      <polygon points="54,419 68,419 69,425 53,425" fill="#171717" stroke="#faf4e8" stroke-width="0.9"/>
+                    <g id="left-legs" style="transform-origin: 24px 374px;">
+                      <path d="M12,368 L6,396 L12,418" fill="none" stroke="#1c2026" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M30,368 L40,396 L33,418" fill="none" stroke="#1c2026" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+                      <ellipse cx="10" cy="421" rx="8.5" ry="4.5" fill="#121110"/>
+                      <ellipse cx="32" cy="422" rx="9" ry="4.5" fill="#121110"/>
                     </g>
-                    <g id="left-torso" style="transform-origin: 48px 380px;">
-                      <polygon points="33,339 63,339 66,382 30,382" fill="#2b4162" stroke="#231d19" stroke-width="1.8"/>
-                      <polygon points="43,339 53,339 52,382 44,382" fill="#e7dfd3"/>
-                      <g id="head-slot-left">
-                        <g class="default-head">
-                          <polygon points="25,324 28,304 39,294 57,294 68,304 71,325 67,341 29,341" fill="#241c19" stroke="#231d19" stroke-width="1.7"/>
-                          <polygon points="35,314 48,307 61,314 62,330 48,336 34,330" fill="#e5bc96" stroke="#231d19" stroke-width="1.6" class="cut-piece"/>
-                          <polygon points="34,315 48,305 62,315 57,308 39,308" fill="#241c19"/>
-                          <circle cx="43" cy="321" r="2" fill="#171717"/>
-                          <circle cx="53" cy="321" r="2" fill="#171717"/>
-                          <polygon points="40,328 48,326 56,328 53,331 48,329 43,331" fill="#1c1917"/>
-                        </g>
-                        <image class="photo-head hidden cut-piece" x="25" y="290" width="46" height="48" preserveAspectRatio="xMidYMid contain"/>
+                    <g id="left-torso" style="transform-origin: 24px 360px;">
+                      <!-- Cabeleira cacheada de fundo -->
+                      <g class="p-hair cut-piece" fill="#231c17">
+                        <circle cx="4" cy="296" r="16"/>
+                        <circle cx="22" cy="284" r="18"/>
+                        <circle cx="42" cy="294" r="16"/>
+                        <circle cx="0" cy="316" r="15"/>
+                        <circle cx="46" cy="316" r="15"/>
+                        <circle cx="6" cy="334" r="13"/>
+                        <circle cx="42" cy="334" r="13"/>
                       </g>
-                      <!-- Correia + Guitarra em 4 camadas -->
-                      <line x1="56" y1="340" x2="38" y2="372" stroke="#7c2d12" stroke-width="3.2"/>
-                      <line x1="8" y1="351" x2="58" y2="374" stroke="#deb887" stroke-width="4.5" stroke-linecap="round"/>
-                      <polygon points="35,359 64,367 58,390 30,378" fill="#b46934" stroke="#faf4e8" stroke-width="1.5" class="cut-piece"/>
-                      <polygon points="41,364 59,369 55,382 39,376" fill="#f5efe4"/>
-                      <g id="left-arm" style="transform-origin: 61px 346px;">
-                        <polygon points="58,344 66,348 56,373 49,369" fill="#2b4162" stroke="#231d19" stroke-width="1.5"/>
-                        <circle cx="52" cy="372" r="3.8" fill="#e5bc96" stroke="#231d19" stroke-width="1.2"/>
-                        <circle class="rustic-detail" cx="61" cy="346" r="2.6" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
+                      <rect class="p-shirt" x="6" y="330" width="36" height="44" rx="10" fill="#36486b"/>
+                      <!-- Guitarra offset caramelo -->
+                      <g class="cut-piece">
+                        <polygon points="10,336 58,360 48,390 2,368" fill="#b88346"/>
+                        <polygon points="12,348 42,364 36,378 8,362" fill="#191716"/>
+                        <line x1="-18" y1="328" x2="38" y2="362" stroke="#e8e2d5" stroke-width="1.2"/>
+                        <line x1="-18" y1="331" x2="36" y2="366" stroke="#e8e2d5" stroke-width="1.2"/>
                       </g>
+                      <!-- Braço arredondado na cor da pele -->
+                      <g id="left-arm" style="transform-origin: 38px 338px;">
+                        <path class="p-skin-stroke" d="M38,336 L48,352 L32,360" fill="none" stroke="#cfb091" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle class="p-skin" cx="30" cy="360" r="6" fill="#cfb091"/>
+                      </g>
+                      <!-- Cabeça redonda -->
+                      <ellipse class="p-skin cut-piece" cx="23" cy="310" rx="18.5" ry="17.5" fill="#cfb091"/>
+                      <path class="p-hair" d="M6,302 Q16,292 25,297 Q34,292 41,303 Q33,290 23,290 Q12,290 6,302 Z" fill="#231c17"/>
+                      <ellipse cx="16" cy="309" rx="2" ry="2.8" fill="#141211"/>
+                      <ellipse cx="29" cy="309" rx="2" ry="2.8" fill="#141211"/>
+                      <ellipse cx="11" cy="314" rx="3.2" ry="1.8" fill="#bf7b72" opacity="0.45"/>
+                      <ellipse cx="34" cy="314" rx="3.2" ry="1.8" fill="#bf7b72" opacity="0.45"/>
+                      <path d="M15,317 Q23,313 31,317 Q23,316 15,317 Z" stroke="#1b1715" stroke-width="2" fill="none" stroke-linecap="round"/>
+                      <line x1="19" y1="321" x2="26" y2="321" stroke="#1b1715" stroke-width="1.7" stroke-linecap="round"/>
                     </g>
                   </g>
 
-                  <!-- ★ A: ESTRELA PRINCIPAL (ANATOMIA 2 SEGMENTOS + FOTO REAL + BOCAS CALIBRADAS!) ★ -->
+                  <!-- ★ A: VOCALISTA PRINCIPAL (100% EM PAPEL CHIBI — TRANSFORMA QUALQUER FOTO REAL EM BONECO FIEL!) ★ -->
                   <g id="char-star" class="cut-hero">
-                    <!-- Pernas em 2 segmentos com joelho articulado + sapato batendo -->
-                    <g id="star-legs" style="transform-origin: 112px 382px;">
-                      <g id="star-leg-l" style="transform-origin: 102px 382px;">
-                        <polygon points="97,380 107,380 105,402 96,402" fill="#1d3557" stroke="#231d19" stroke-width="1.7"/>
-                        <g id="star-calf-l" style="transform-origin: 100px 401px;">
-                          <polygon points="96,400 105,400 103,419 94,419" fill="#172a46" stroke="#231d19" stroke-width="1.7"/>
-                          <polygon points="90,418 105,418 106,426 88,426" fill="#1c1917" stroke="#faf4e8" stroke-width="1.1"/>
+                    <!-- Pernas dobradas no banquinho + sapatos ovais pretos -->
+                    <g id="star-legs" style="transform-origin: 108px 376px;">
+                      <g id="star-leg-l" style="transform-origin: 96px 376px;">
+                        <path d="M98,372 L91,384 L93,408" fill="none" stroke="#263959" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <g id="star-calf-l" style="transform-origin: 93px 408px;">
+                          <ellipse cx="92" cy="412" rx="9.5" ry="5" fill="#141312"/>
                         </g>
-                        <circle class="rustic-detail" cx="100" cy="401" r="2.1" fill="#eab308" stroke="#422006" stroke-width="0.7"/>
                       </g>
-                      <g id="star-leg-r" style="transform-origin: 121px 382px;">
-                        <polygon points="116,380 126,380 127,402 118,402" fill="#1d3557" stroke="#231d19" stroke-width="1.7"/>
-                        <g id="star-calf-r" style="transform-origin: 122px 401px;">
-                          <polygon points="118,400 127,400 129,419 120,419" fill="#172a46" stroke="#231d19" stroke-width="1.7"/>
-                          <polygon points="118,418 134,418 135,426 117,426" fill="#1c1917" stroke="#faf4e8" stroke-width="1.1"/>
+                      <g id="star-leg-r" style="transform-origin: 120px 376px;">
+                        <path d="M118,372 L124,384 L123,408" fill="none" stroke="#263959" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <g id="star-calf-r" style="transform-origin: 123px 408px;">
+                          <ellipse cx="125" cy="412" rx="9.5" ry="5" fill="#141312"/>
                         </g>
-                        <circle class="rustic-detail" cx="122" cy="401" r="2.1" fill="#eab308" stroke="#422006" stroke-width="0.7"/>
                       </g>
                     </g>
 
-                    <!-- Tronco + Jaqueta em camadas com lapelas e costura + Cabeça + Instrumentos -->
-                    <g id="star-torso" style="transform-origin: 112px 380px;">
-                      <!-- Camiseta interna + Jaqueta vermelha colada por cima -->
-                      <polygon points="93,336 131,336 133,382 91,382" fill="#1e1b19" stroke="#231d19" stroke-width="1.9"/>
-                      <polygon points="93,336 105,336 102,381 91,381" fill="#991b1b" stroke="#231d19" stroke-width="1.2" class="cut-piece"/>
-                      <polygon points="119,336 131,336 133,381 122,381" fill="#991b1b" stroke="#231d19" stroke-width="1.2" class="cut-piece"/>
-                      <!-- Lapelas dobradas -->
-                      <polygon points="101,336 108,348 102,352 95,339" fill="#b91c1c"/>
-                      <polygon points="123,336 116,348 122,352 129,339" fill="#b91c1c"/>
-
-                      <!-- Braço Esquerdo em 2 segmentos -->
-                      <g id="star-arm-l" style="transform-origin: 95px 342px;">
-                        <polygon points="92,340 99,344 85,366 79,361" fill="#f0c8ab" stroke="#231d19" stroke-width="1.7"/>
-                        <circle class="rustic-detail" cx="95" cy="342" r="2.5" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
+                    <!-- Tronco + Camisa/Sobreposição da Foto + Violão Arredondado + Cabeça Chibi de Papel -->
+                    <g id="star-torso" style="transform-origin: 108px 366px;">
+                      <!-- Cabelo de fundo (usado quando a foto real tem Black Power / Cachos ou Cabelo Longo!) -->
+                      <g id="star-hair-back" class="cut-piece" fill="#1e1a18">
+                        <g data-hstyle="curly_afro" style="display:none;">
+                          <circle cx="84" cy="292" r="15"/>
+                          <circle cx="96" cy="276" r="17"/>
+                          <circle cx="112" cy="272" r="18"/>
+                          <circle cx="128" cy="278" r="17"/>
+                          <circle cx="138" cy="294" r="15"/>
+                          <circle cx="84" cy="310" r="13"/>
+                          <circle cx="138" cy="310" r="13"/>
+                        </g>
+                        <g data-hstyle="long" style="display:none;">
+                          <rect x="84" y="276" width="54" height="62" rx="22"/>
+                        </g>
                       </g>
 
-                      <!-- CABEÇA ESTRELA (Slot 'star': Boneco Artesanal OU Foto Real Die-Cut!) -->
-                      <g id="star-head" style="transform-origin: 112px 331px;">
-                        <g id="head-slot-star">
-                          <g class="default-head">
-                            <polygon points="95,310 103,298 121,298 129,310 127,329 112,337 97,329" fill="#f2cbb0" stroke="#231d19" stroke-width="1.8" class="cut-piece"/>
-                            <polygon points="98,320 104,319 104,324 98,324" fill="#e11d48" opacity="0.28"/>
-                            <polygon points="120,319 126,320 126,324 120,324" fill="#e11d48" opacity="0.28"/>
-                            <polygon points="91,312 94,293 107,288 122,290 131,301 130,312 121,305 111,307 100,304" fill="#1c1817" stroke="#231d19" stroke-width="1.7" class="cut-piece"/>
-                            <g id="star-eyes-open">
-                              <circle cx="105" cy="315" r="2.1" fill="#171717"/>
-                              <circle cx="119" cy="315" r="2.1" fill="#171717"/>
-                            </g>
-                            <g id="star-eyes-blink" style="display:none;">
-                              <line x1="101" y1="315" x2="109" y2="315" stroke="#171717" stroke-width="2" stroke-linecap="round"/>
-                              <line x1="115" y1="315" x2="123" y2="315" stroke="#171717" stroke-width="2" stroke-linecap="round"/>
-                            </g>
+                      <!-- Tronco arredondado (cor da camiseta real da foto ou regata preta padrão) -->
+                      <path id="star-shirt-main" d="M94,324 Q108,321 122,324 L126,374 L90,374 Z" fill="#191818" class="cut-piece"/>
+                      <!-- Camisa aberta por cima (aparece automaticamente se a foto real tiver camisa aberta/jaqueta!) -->
+                      <g id="star-overshirt" style="display:none;" fill="#dfd3be" class="cut-piece">
+                        <polygon points="90,324 101,324 98,374 87,374"/>
+                        <polygon points="115,324 126,324 129,374 118,374"/>
+                      </g>
+
+                      <!-- Braço Esquerdo Roliço (MESMA COR EXATA DE PELE DA CABEÇA!) segurando o braço do violão -->
+                      <g id="star-arm-l" style="transform-origin: 94px 330px;">
+                        <path class="star-skin-stroke cut-piece" d="M94,330 L85,356 L62,355" fill="none" stroke="#eac4a8" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle class="star-skin-fill" cx="59" cy="354" r="6.5" fill="#eac4a8"/>
+                      </g>
+
+                      <!-- Instrumento 1: Violão Arredondado Fiel ao Original (`shot_002_first.jpg`) -->
+                      <g id="inst-acoustic" class="cut-piece">
+                        <!-- Mão/Headstock com 6 tarraxas brancas -->
+                        <polygon points="36,342 52,347 49,356 33,350" fill="#1b1817"/>
+                        <circle cx="38" cy="341" r="1.2" fill="#f5f2eb"/><circle cx="43" cy="343" r="1.2" fill="#f5f2eb"/><circle cx="48" cy="344" r="1.2" fill="#f5f2eb"/>
+                        <circle cx="36" cy="352" r="1.2" fill="#f5f2eb"/><circle cx="41" cy="354" r="1.2" fill="#f5f2eb"/><circle cx="46" cy="355" r="1.2" fill="#f5f2eb"/>
+                        <!-- Braço + Corpo em 8 de madeira ocre arredondada -->
+                        <line x1="48" y1="350" x2="104" y2="362" stroke="#231d19" stroke-width="5.5"/>
+                        <path d="M92,353 C96,342 112,344 118,350 C126,345 144,348 144,365 C144,382 125,387 115,378 C106,383 90,378 90,365 Z" fill="#c99755"/>
+                        <circle cx="111" cy="363" r="6.5" fill="#4f3723"/>
+                        <rect x="126" y="358" width="3.5" height="12" rx="1" fill="#1c1817"/>
+                        <!-- Cordas brancas finas contínuas -->
+                        <line x1="49" y1="349" x2="127" y2="361" stroke="#f7f3ea" stroke-width="0.75"/>
+                        <line x1="49" y1="351" x2="127" y2="364" stroke="#f7f3ea" stroke-width="0.75"/>
+                        <line x1="49" y1="353" x2="127" y2="367" stroke="#f7f3ea" stroke-width="0.75"/>
+                      </g>
+
+                      <!-- Instrumento 2: Guitarra Elétrica -->
+                      <g id="inst-electric" class="cut-piece" style="display:none;">
+                        <line x1="44" y1="348" x2="112" y2="365" stroke="#deb887" stroke-width="4.8" stroke-linecap="round"/>
+                        <polygon points="92,352 136,358 128,384 88,374" fill="#c9362b"/>
+                        <polygon points="98,358 124,362 120,376 96,370" fill="#f5ebd6"/>
+                      </g>
+
+                      <!-- Braço Direito Roliço (MESMA COR EXATA DE PELE DA CABEÇA!) tocando nas cordas -->
+                      <g id="star-arm-r" style="transform-origin: 122px 330px;">
+                        <path class="star-skin-stroke cut-piece" d="M122,330 L138,354 L119,365" fill="none" stroke="#eac4a8" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle class="star-skin-fill" cx="117" cy="365" r="6.5" fill="#eac4a8"/>
+                        <g id="handheld-mic" style="display:none;">
+                          <line x1="116" y1="364" x2="108" y2="346" stroke="#27272a" stroke-width="3.4" stroke-linecap="round"/>
+                          <circle cx="107" cy="343" r="4.2" fill="#9ca3af"/>
+                        </g>
+                      </g>
+
+                      <!-- CABEÇA DE PAPEL CHIBI ARREDONDADA (NUNCA COLA FOTO CRUA!) -->
+                      <g id="star-head" style="transform-origin: 111px 322px;">
+                        <!-- Pescoço + Rosto oval fofo -->
+                        <rect class="star-skin-fill" x="105" y="316" width="12" height="12" rx="4" fill="#eac4a8"/>
+                        <ellipse class="star-skin-fill cut-piece" cx="111" cy="304" rx="19.5" ry="18.5" fill="#eac4a8"/>
+
+                        <!-- Barba de papel arredondada opcional (ativada se a pessoa da foto tiver barba!) -->
+                        <path id="star-beard" style="display:none;" d="M92,304 Q93,323 111,323 Q129,323 130,304 Q125,314 111,314 Q97,314 92,304 Z" fill="#231e1c"/>
+
+                        <!-- Bochechas rosadas suaves -->
+                        <ellipse cx="99" cy="307" rx="3.8" ry="2.1" fill="#d97b73" opacity="0.45"/>
+                        <ellipse cx="123" cy="307" rx="3.8" ry="2.1" fill="#d97b73" opacity="0.45"/>
+
+                        <!-- Olhinhos ovais pretos fofos + piscada -->
+                        <g id="star-eyes-open">
+                          <ellipse cx="104" cy="301" rx="2.1" ry="2.9" fill="#161312"/>
+                          <ellipse cx="118" cy="301" rx="2.1" ry="2.9" fill="#161312"/>
+                        </g>
+                        <g id="star-eyes-blink" style="display:none;">
+                          <line x1="100" y1="301" x2="108" y2="301" stroke="#161312" stroke-width="2" stroke-linecap="round"/>
+                          <line x1="114" y1="301" x2="122" y2="301" stroke="#161312" stroke-width="2" stroke-linecap="round"/>
+                        </g>
+
+                        <!-- Bigode de papel opcional -->
+                        <path id="star-mustache" style="display:none;" d="M104,309 Q111,305 118,309" fill="none" stroke="#231e1c" stroke-width="2.2" stroke-linecap="round"/>
+
+                        <!-- Topete / Franja em bolinhas de papel recortado (muda conforme o cabelo da foto!) -->
+                        <g id="star-hair-front" class="cut-piece" fill="#1e1a18">
+                          <g data-fstyle="default">
+                            <circle cx="95" cy="293" r="7.5"/>
+                            <circle cx="106" cy="285" r="10"/>
+                            <circle cx="118" cy="286" r="9.5"/>
+                            <circle cx="126" cy="294" r="7"/>
                           </g>
-                          <g class="photo-head-wrap hidden">
-                            <rect x="106" y="328" width="12" height="10" fill="#e8c3a5" stroke="#231d19" stroke-width="1.4"/>
-                            <image id="star-photo-img" class="photo-head cut-piece" x="88" y="286" width="48" height="50" preserveAspectRatio="xMidYMid contain"/>
+                          <g data-fstyle="buzz" style="display:none;">
+                            <path d="M92,298 Q95,282 111,282 Q127,282 130,298 Q120,291 111,291 Q102,291 92,298 Z"/>
                           </g>
                         </g>
 
-                        <!-- ★ KIT CALIBRÁVEL DE 5 BOCAS RECORTADAS EM PAPEL ★ -->
-                        <g id="mouth-anchor" class="cut-piece" transform="translate(112, 325)">
+                        <!-- ★ 5 BOCAS LIMPAS DE PAPEL (SEM MOLDURA BRANCA — FIÉIS AO ORIGINAL!) ★ -->
+                        <g id="mouth-anchor" transform="translate(111, 313)">
                           <g id="m-0">
-                            <polygon points="-5.5,-2 5.5,-2 4.8,1.8 -4.8,1.8" fill="#faf4e8"/>
-                            <line x1="-4" y1="0" x2="4" y2="0" stroke="#1c1917" stroke-width="1.9" stroke-linecap="round"/>
+                            <line x1="-4" y1="0" x2="4" y2="0" stroke="#1a1615" stroke-width="2" stroke-linecap="round"/>
                           </g>
                           <g id="m-1" style="display:none;">
-                            <polygon points="-6,-3.2 6,-3.2 5,3.2 -5,3.2" fill="#7f1d1d" stroke="#faf4e8" stroke-width="1.4"/>
+                            <ellipse cx="0" cy="0.5" rx="3.8" ry="2.8" fill="#6e1e1e"/>
                           </g>
                           <g id="m-2" style="display:none;">
-                            <polygon points="-6.8,-5.2 6.8,-5.2 5.6,5.8 0,7 -5.6,5.8" fill="#7f1d1d" stroke="#faf4e8" stroke-width="1.5"/>
-                            <polygon points="-4.4,-3.8 4.4,-3.8 3.8,-1.5 -3.8,-1.5" fill="#ffffff"/>
+                            <ellipse cx="0" cy="1" rx="4.6" ry="5.6" fill="#6e1e1e"/>
                           </g>
                           <g id="m-3" style="display:none;">
-                            <polygon points="-4.6,-5.5 4.6,-5.5 5.8,0 4.2,5.8 -4.2,5.8 -5.8,0" fill="#691414" stroke="#faf4e8" stroke-width="1.5"/>
+                            <circle cx="0" cy="1" r="4.2" fill="#5c1717"/>
                           </g>
                           <g id="m-4" style="display:none;">
-                            <polygon points="-7,-2.5 7,-2.5 5.2,4.5 0,5.8 -5.2,4.5" fill="#991b1b" stroke="#faf4e8" stroke-width="1.5"/>
-                            <polygon points="-5.2,-1.4 5.2,-1.4 4.4,0.8 -4.4,0.8" fill="#ffffff"/>
+                            <path d="M-5.2,-1.5 L5.2,-1.5 Q5,4.8 0,4.8 Q-5,4.8 -5.2,-1.5 Z" fill="#7a2222"/>
                           </g>
                         </g>
                       </g>
-
-                      <!-- Instrumento 1: Violão Artesanal 5 camadas + textura de madeira + cordas -->
-                      <g id="inst-acoustic" class="cut-piece">
-                        <line x1="122" y1="338" x2="104" y2="368" stroke="#5c2d16" stroke-width="3.2"/>
-                        <line x1="70" y1="360" x2="120" y2="368" stroke="#3b2618" stroke-width="4.6" stroke-linecap="round"/>
-                        <polygon points="64,356 72,355 73,363 64,363" fill="#854d27" stroke="#231d19" stroke-width="1.2"/>
-                        <path d="M97,355 Q112,347 126,354 Q137,361 135,374 Q130,386 114,384 Q99,382 95,370 Z" fill="#d4955a" stroke="#faf4e8" stroke-width="1.7"/>
-                        <path d="M97,355 Q112,347 126,354 Q137,361 135,374 Q130,386 114,384 Q99,382 95,370 Z" fill="url(#wood-grain)"/>
-                        <path d="M111,369 Q120,368 123,377 Q115,381 109,376 Z" fill="#7c2d12" opacity="0.82"/>
-                        <circle cx="112" cy="368" r="5.5" fill="#291d18" stroke="#f5efe4" stroke-width="1.3"/>
-                        <rect x="122" y="363" width="2.8" height="11.5" fill="#3b2618"/>
-                        <line x1="72" y1="359" x2="122" y2="366" stroke="rgba(255,250,240,0.65)" stroke-width="0.7"/>
-                        <line x1="72" y1="361" x2="122" y2="369" stroke="rgba(255,250,240,0.65)" stroke-width="0.7"/>
-                      </g>
-
-                      <!-- Instrumento 2: Guitarra Elétrica Sunburst -->
-                      <g id="inst-electric" class="cut-piece" style="display:none;">
-                        <line x1="65" y1="351" x2="119" y2="372" stroke="#deb887" stroke-width="4.4" stroke-linecap="round"/>
-                        <polygon points="94,356 131,361 124,386 90,377" fill="#dc2626" stroke="#faf4e8" stroke-width="1.7"/>
-                        <polygon points="100,361 122,365 118,378 97,373" fill="#fef3c7"/>
-                      </g>
-
-                      <!-- Braço Direito 2 segmentos (ombro + cotovelo com bailarina) -->
-                      <g id="star-arm-r" style="transform-origin: 128px 342px;">
-                        <polygon points="125,340 133,344 139,361 123,370 119,364 130,358" fill="#f0c8ab" stroke="#231d19" stroke-width="1.7"/>
-                        <g id="handheld-mic" style="display:none;">
-                          <line x1="120" y1="368" x2="112" y2="351" stroke="#27272a" stroke-width="3.4" stroke-linecap="round"/>
-                          <circle cx="111" cy="348" r="4.2" fill="#71717a" stroke="#18181b" stroke-width="1.2"/>
-                        </g>
-                        <circle class="rustic-detail" cx="128" cy="342" r="2.6" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
-                        <circle class="rustic-detail" cx="134" cy="359" r="2" fill="#eab308" stroke="#422006" stroke-width="0.7"/>
-                      </g>
                     </g>
 
-                    <!-- Pedestal de Microfone -->
-                    <g id="stand-mic">
-                      <line x1="88" y1="328" x2="88" y2="428" stroke="#e4e4e7" stroke-width="2.5"/>
-                      <ellipse cx="88" cy="428" rx="8.5" ry="2.5" fill="#d4d4d8" stroke="#231d19" stroke-width="1.1"/>
-                      <circle cx="92" cy="325" r="3.8" fill="#52525b" stroke="#18181b" stroke-width="1.3"/>
+                    <!-- Pedestal de Microfone Prateado Inclinado (idêntico a `shot_002_first.jpg`) -->
+                    <g id="stand-mic" class="cut-piece">
+                      <line x1="84" y1="316" x2="84" y2="424" stroke="#d4d4ce" stroke-width="2.8"/>
+                      <polygon points="75,424 93,424 88,419 80,419" fill="#d4d4ce"/>
+                      <line x1="78" y1="320" x2="88" y2="313" stroke="#1b1918" stroke-width="4.5" stroke-linecap="round"/>
+                      <circle cx="89" cy="312" r="4.2" fill="#8b8d91"/>
                     </g>
                   </g>
 
-                  <!-- D: VIOLONISTA DIREITA (Suporta Foto Real slot 'right' + Sprite > <!) -->
+                  <!-- D: VIOLONISTA DIREITA (Cabelo Liso Castanho Arredondado + Violão!) -->
                   <g id="char-right" class="cut-hero">
-                    <polygon points="236,380 244,380 242,419 234,419" fill="#1f2937" stroke="#231d19" stroke-width="1.6"/>
-                    <polygon points="252,380 260,380 262,419 254,419" fill="#1f2937" stroke="#231d19" stroke-width="1.6"/>
-                    <polygon points="231,418 244,418 244,424 230,424" fill="#171717" stroke="#faf4e8" stroke-width="0.9"/>
-                    <polygon points="253,418 266,418 266,424 252,424" fill="#171717" stroke="#faf4e8" stroke-width="0.9"/>
-                    <g id="right-torso" style="transform-origin: 248px 378px;">
-                      <polygon points="233,339 263,339 266,382 230,382" fill="#262322" stroke="#231d19" stroke-width="1.8"/>
-                      <g id="head-slot-right">
-                        <g class="default-head">
-                          <polygon points="229,306 267,306 269,349 227,349" fill="#5c3d2e" stroke="#231d19" stroke-width="1.7"/>
-                          <polygon points="233,314 248,307 263,314 262,331 248,338 234,331" fill="#f2cbb0" stroke="#231d19" stroke-width="1.6" class="cut-piece"/>
-                          <polygon points="232,315 247,305 264,316 263,306 248,301 233,306" fill="#5c3d2e"/>
-                          <g id="right-face-calm">
-                            <circle cx="243" cy="321" r="1.9" fill="#171717"/>
-                            <circle cx="254" cy="321" r="1.9" fill="#171717"/>
-                            <line x1="244" y1="329" x2="252" y2="329" stroke="#171717" stroke-width="1.8" stroke-linecap="round"/>
-                          </g>
-                          <g id="right-face-happy" style="display:none;" class="cut-piece">
-                            <path d="M239 319 L244 322 L239 325" fill="none" stroke="#171717" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-                            <path d="M258 319 L253 322 L258 325" fill="none" stroke="#171717" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-                            <polygon points="243,328 254,328 252,334 245,334" fill="#991b1b" stroke="#faf4e8" stroke-width="1.1"/>
-                          </g>
-                        </g>
-                        <image class="photo-head hidden cut-piece" x="225" y="290" width="46" height="48" preserveAspectRatio="xMidYMid contain"/>
+                    <path d="M276,374 L274,414" fill="none" stroke="#1b1f24" stroke-width="11" stroke-linecap="round"/>
+                    <path d="M294,374 L297,414" fill="none" stroke="#1b1f24" stroke-width="11" stroke-linecap="round"/>
+                    <ellipse cx="273" cy="417" rx="8.5" ry="4.5" fill="#121110"/>
+                    <ellipse cx="298" cy="417" rx="8.5" ry="4.5" fill="#121110"/>
+                    <g id="right-torso" style="transform-origin: 284px 362px;">
+                      <!-- Cabelo castanho longo arredondado -->
+                      <rect class="p-hair cut-piece" x="262" y="286" width="44" height="54" rx="18" fill="#5e4534"/>
+                      <rect class="p-shirt" x="266" y="330" width="36" height="44" rx="10" fill="#1d1c1b"/>
+                      <!-- Violão marrom quente -->
+                      <g class="cut-piece">
+                        <path d="M254,356 C254,344 272,344 278,352 C285,347 300,350 300,364 C300,378 284,382 276,375 C268,382 254,376 254,356 Z" fill="#9c6034"/>
+                        <circle cx="277" cy="363" r="5.5" fill="#3d2414"/>
+                        <line x1="272" y1="362" x2="314" y2="348" stroke="#e8e2d5" stroke-width="1.2"/>
+                        <line x1="272" y1="365" x2="314" y2="351" stroke="#e8e2d5" stroke-width="1.2"/>
                       </g>
-                      <line x1="235" y1="369" x2="288" y2="357" stroke="#3b2618" stroke-width="4.2" stroke-linecap="round"/>
-                      <ellipse cx="244" cy="369" rx="18" ry="13" fill="#b86b3d" stroke="#faf4e8" stroke-width="1.5" class="cut-piece"/>
-                      <circle cx="249" cy="368" r="4.2" fill="#291d18"/>
-                      <g id="right-arm" style="transform-origin: 234px 345px;">
-                        <polygon points="231,343 238,347 230,366 243,369 240,375 224,368" fill="#f2cbb0" stroke="#231d19" stroke-width="1.6"/>
-                        <circle class="rustic-detail" cx="234" cy="345" r="2.5" fill="#eab308" stroke="#422006" stroke-width="0.8"/>
+                      <!-- Braço direito arredondado -->
+                      <g id="right-arm" style="transform-origin: 266px 338px;">
+                        <path class="p-skin-stroke" d="M266,338 L252,352 L268,362" fill="none" stroke="#e5bfa3" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+                        <circle class="p-skin" cx="270" cy="362" r="5.5" fill="#e5bfa3"/>
+                      </g>
+                      <!-- Cabeça redonda -->
+                      <ellipse class="p-skin cut-piece" cx="284" cy="310" rx="17.5" ry="16.5" fill="#e5bfa3"/>
+                      <path class="p-hair" d="M266,304 Q276,291 286,295 Q296,298 302,306 Q300,288 284,288 Q268,288 266,304 Z" fill="#5e4534"/>
+                      <g id="right-face-calm">
+                        <ellipse cx="278" cy="309" rx="1.9" ry="2.7" fill="#141211"/>
+                        <ellipse cx="290" cy="309" rx="1.9" ry="2.7" fill="#141211"/>
+                        <ellipse cx="272" cy="314" rx="3" ry="1.6" fill="#d97b73" opacity="0.4"/>
+                        <ellipse cx="296" cy="314" rx="3" ry="1.6" fill="#d97b73" opacity="0.4"/>
+                        <line x1="281" y1="317" x2="287" y2="317" stroke="#181412" stroke-width="1.7" stroke-linecap="round"/>
+                      </g>
+                      <g id="right-face-happy" style="display:none;">
+                        <path d="M274 307 L279 310 L274 313" fill="none" stroke="#141211" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M294 307 L289 310 L294 313" fill="none" stroke="#141211" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M279,316 L289,316 Q288,321 284,321 Q280,321 279,316 Z" fill="#7a2222"/>
                       </g>
                     </g>
                   </g>
 
                 </svg>
-                <span class="z-tag" style="top:104px">Z4 · Elenco Articulado</span>
+                <span class="z-tag" style="top:104px">Z4 · Banda de Papel</span>
               </div>
 
-              <!-- Z5: PRIMEIRO PLANO (VASOS PAPERCRAFT + PLACA E CARTÃO DE LETRA PENDURADOS) -->
+              <!-- Z5: PLACA DO ÁLBUM (COM A FOTO REAL NO SELO!) + CARTÃO DE LETRA FIÉIS AO ORIGINAL -->
               <div id="plane-z5" class="z-plane">
                 <svg viewBox="0 0 306 544" class="w-full h-full absolute inset-0 overflow-visible">
-                  <line x1="96" y1="0" x2="96" y2="84" stroke="#2b241f" stroke-width="1.2"/>
-                  <line x1="210" y1="0" x2="210" y2="84" stroke="#2b241f" stroke-width="1.2"/>
-                  <g class="cut-hero dof-fg">
-                    <polygon points="5,428 -3,395 10,408 13,386 20,410 29,390 28,428" fill="#437336" stroke="#faf4e8" stroke-width="1.2"/>
-                    <polygon points="11,428 18,395 24,428" fill="#5c9449"/>
-                    <polygon points="4,426 32,426 27,453 9,453" fill="#9c4221" stroke="#231d19" stroke-width="1.9"/>
-                    <polygon points="1,422 34,422 33,429 2,429" fill="#b45309" stroke="#231d19" stroke-width="1.5"/>
-
-                    <polygon points="274,428 269,392 281,410 287,387 292,409 304,395 297,428" fill="#437336" stroke="#faf4e8" stroke-width="1.2"/>
-                    <polygon points="281,428 287,396 294,428" fill="#5c9449"/>
-                    <polygon points="272,426 300,426 295,453 277,453" fill="#9c4221" stroke="#231d19" stroke-width="1.9"/>
-                    <polygon points="269,422 302,422 301,429 270,429" fill="#b45309" stroke="#231d19" stroke-width="1.5"/>
-                  </g>
+                  <line x1="76" y1="0" x2="22" y2="88" stroke="#1c1815" stroke-width="1.1"/>
                 </svg>
 
-                <!-- Placa Superior em Cartolina 300g -->
-                <div class="banner-shadow absolute left-1/2 -translate-x-1/2 top-[22px] w-[204px] bg-[#ebe4d6] border-[1.8px] border-[#231d19] border-t-[4px] border-t-[#991b1b] px-2.5 py-1.5 flex items-center gap-2 rotate-[0.6deg]">
-                  <span class="rustic-detail absolute -top-2.5 left-3 w-6 h-3 bg-[#f3e5ab]/90 border border-[#a1885c]/45 -rotate-12"></span>
-                  <img id="plaque-photo" alt="" class="hidden w-7 h-7 shrink-0 rounded-[2px] border border-[#231d19] object-cover"/>
-                  <div id="plaque-icon" class="w-7 h-7 shrink-0 rounded-[2px] border border-[#231d19] flex items-center justify-center text-xs font-black text-[#faf4e8]" style="background: linear-gradient(135deg, #991b1b, #1e293b);">♪</div>
-                  <div class="min-w-0 leading-none">
-                    <div id="plaque-title" class="text-xs font-black text-[#1c1917] truncate">Palavras Ao Vento</div>
-                    <div id="plaque-sub" class="text-[10px] font-bold text-[#57534e] truncate mt-0.5">Papercraft Studio Pro</div>
+                <!-- Placa Superior Idêntica ao Original (Foto Real quadrada à esquerda + Título + Artista) -->
+                <div class="banner-shadow absolute left-1/2 -translate-x-1/2 top-[44px] w-[196px] bg-[#dcd9d0] border-t-[3px] border-t-[#a62c2b] px-2 py-1.5 flex items-center gap-2 rotate-[0.8deg]">
+                  <img id="plaque-photo" alt="" class="hidden w-8 h-8 shrink-0 object-cover bg-[#181512]"/>
+                  <div id="plaque-icon" class="w-8 h-8 shrink-0 flex items-center justify-center text-xs font-black text-[#faf4e8] bg-[#231f1d]">♪</div>
+                  <div class="min-w-0 leading-tight">
+                    <div id="plaque-title" class="text-[12px] font-black text-[#141210] truncate">Palavras Ao Vento</div>
+                    <div id="plaque-sub" class="text-[9.5px] font-bold text-[#3d3935] truncate">Banda de Papel</div>
                   </div>
                 </div>
 
-                <!-- Cartão de Letra Pendurado -->
-                <div id="lyric-card" class="banner-shadow absolute left-1/2 -translate-x-1/2 top-[74px] max-w-[248px] min-w-[146px] bg-[#f8f3e8] border-[1.8px] border-[#231d19] border-t-[3.5px] border-t-[#231d19] px-3 py-1.5 text-center">
-                  <span class="rustic-detail absolute -top-2.5 right-4 w-6 h-3 bg-[#f3e5ab]/90 border border-[#a1885c]/45 rotate-6"></span>
-                  <div id="lyric-text" class="text-[13px] font-black text-[#1c1917] leading-snug break-words">Palavras, palavras</div>
+                <!-- Cartão Largo de Letra (Fundo creme claro + borda superior preta fina, igual ao original!) -->
+                <div id="lyric-card" class="banner-shadow absolute left-1/2 -translate-x-1/2 top-[98px] w-[232px] bg-[#dfddd4] border-t-[2.5px] border-t-[#141210] px-3 py-2 text-center">
+                  <div id="lyric-text" class="text-[14px] font-black text-[#12100e] leading-tight break-words">Que o nosso amor pra sempre viva</div>
                 </div>
 
-                <span class="z-tag" style="top:128px">Z5 · Vasos & Cartões</span>
+                <span class="z-tag" style="top:128px">Z5 · Placa & Letras</span>
               </div>
 
               <!-- TEXTURA FÍSICA GLOBAL DE FIBRA CANSON 300g -->
@@ -936,9 +935,9 @@
       };
 
       const SKIES = {
-        day:    { bg: 'linear-gradient(to bottom var(--in-oklab), #aeb8bd, #dde3e5)', bokeh: 0, win: '#2b241f' },
-        sunset: { bg: 'linear-gradient(to bottom var(--in-oklab), #a86c58, #e8af82)', bokeh: 0.45, win: '#fbbf24' },
-        dusk:   { bg: 'linear-gradient(to bottom var(--in-oklab), #473852, #c67c5c)', bokeh: 1, win: '#fde047' }
+        day:    { bg: 'linear-gradient(to bottom var(--in-oklab), #9aa39b, #c5ccc4)', bokeh: 0, win: '#231f1d' },
+        sunset: { bg: 'linear-gradient(to bottom var(--in-oklab), #9e735e, #d9ae89)', bokeh: 0.45, win: '#eab34b' },
+        dusk:   { bg: 'linear-gradient(to bottom var(--in-oklab), #4e4259, #ba7a5e)', bokeh: 1, win: '#fde047' }
       };
 
       const el = (id) => document.getElementById(id);
@@ -1117,46 +1116,99 @@
         return out.toDataURL('image/png');
       }
 
-      function applyMemberPhoto(slotKey, dataUrl) {
-        const slot = el(`head-slot-${slotKey}`);
-        if (!slot) return;
-        const defHead = slot.querySelector('.default-head');
-        if (defHead) defHead.style.display = dataUrl ? 'none' : 'block';
-
+      // Aplica DNA Visual extraído de Foto Real diretamente no Boneco de Papel (pele, braços, cabelo, barba, roupa!)
+      function applyPuppetDnaSlot(slotKey, dna) {
+        if (!dna) return;
         if (slotKey === 'star') {
-          state.hasStarPhoto = Boolean(dataUrl);
-          const wrap = slot.querySelector('.photo-head-wrap');
-          const imgEl = el('star-photo-img');
-          if (dataUrl) {
-            imgEl.setAttribute('href', dataUrl);
-            wrap.classList.remove('hidden');
-            el('plaque-photo').src = dataUrl;
-            el('plaque-photo').classList.remove('hidden');
-            el('plaque-icon').classList.add('hidden');
+          if (dna.skin_hex) {
+            document.querySelectorAll('#char-star .star-skin-fill').forEach((n) => n.setAttribute('fill', dna.skin_hex));
+            document.querySelectorAll('#char-star .star-skin-stroke').forEach((n) => n.setAttribute('stroke', dna.skin_hex));
+          }
+          if (dna.hair_hex) {
+            el('star-hair-back').setAttribute('fill', dna.hair_hex);
+            el('star-hair-front').setAttribute('fill', dna.hair_hex);
+          }
+          const hs = dna.hair_style || 'short_tuft';
+          el('star-hair-back').querySelector('[data-hstyle="curly_afro"]').style.display = hs === 'curly_afro' ? 'block' : 'none';
+          el('star-hair-back').querySelector('[data-hstyle="long"]').style.display = (hs === 'long_straight' || hs === 'curly_long') ? 'block' : 'none';
+          el('star-hair-front').querySelector('[data-fstyle="default"]').style.display = hs === 'buzz' ? 'none' : 'block';
+          el('star-hair-front').querySelector('[data-fstyle="buzz"]').style.display = hs === 'buzz' ? 'block' : 'none';
+
+          const beardEl = el('star-beard');
+          beardEl.style.display = dna.has_beard ? 'block' : 'none';
+          if (dna.beard_hex) beardEl.setAttribute('fill', dna.beard_hex);
+
+          const mustEl = el('star-mustache');
+          mustEl.style.display = dna.has_mustache ? 'block' : 'none';
+          if (dna.beard_hex) mustEl.setAttribute('stroke', dna.beard_hex);
+
+          if (dna.shirt_hex) el('star-shirt-main').setAttribute('fill', dna.shirt_hex);
+          const overEl = el('star-overshirt');
+          if (dna.overshirt_hex) {
+            overEl.setAttribute('fill', dna.overshirt_hex);
+            overEl.style.display = 'block';
           } else {
-            wrap.classList.add('hidden');
-            el('plaque-photo').classList.add('hidden');
-            el('plaque-icon').classList.remove('hidden');
+            overEl.style.display = 'none';
           }
         } else {
-          const imgEl = slot.querySelector('.photo-head');
-          if (imgEl) {
-            if (dataUrl) {
-              imgEl.setAttribute('href', dataUrl);
-              imgEl.classList.remove('hidden');
-            } else {
-              imgEl.classList.add('hidden');
-            }
+          const root = el(`char-${slotKey}`);
+          if (!root) return;
+          if (dna.skin_hex) {
+            root.querySelectorAll('.p-skin').forEach((n) => n.setAttribute('fill', dna.skin_hex));
+            root.querySelectorAll('.p-skin-stroke').forEach((n) => n.setAttribute('stroke', dna.skin_hex));
+          }
+          if (dna.hair_hex) {
+            root.querySelectorAll('.p-hair').forEach((n) => n.setAttribute('fill', dna.hair_hex));
+          }
+          if (dna.shirt_hex) {
+            root.querySelectorAll('.p-shirt').forEach((n) => n.setAttribute('fill', dna.shirt_hex));
           }
         }
+      }
+
+      // Também permite enviar foto real direto no navegador extraindo paleta para o boneco de papel!
+      function extractBrowserDnaFromImage(img) {
+        const c = document.createElement('canvas');
+        c.width = 96; c.height = 96;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, 96, 96);
+        const px = ctx.getImageData(0, 0, 96, 96).data;
+        const pick = (x, y) => {
+          const k = (y * 96 + x) * 4;
+          return [px[k], px[k + 1], px[k + 2]];
+        };
+        const toHex = ([r, g, b]) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+        const sk = pick(48, 36);
+        const hr = pick(48, 14);
+        const sh = pick(48, 82);
+        return {
+          skin_hex: toHex([sk[0] * 1.04 + 10, sk[1] * 1.02 + 8, sk[2] * 0.96 + 6]),
+          hair_hex: toHex([hr[0] * 0.85, hr[1] * 0.85, hr[2] * 0.85]),
+          hair_style: 'curly_afro',
+          has_beard: false,
+          has_mustache: false,
+          beard_hex: '#221d1a',
+          shirt_hex: toHex(sh),
+          overshirt_hex: '',
+          plaque_url: c.toDataURL('image/jpeg', 0.9)
+        };
+      }
+
+      function applyMemberPhoto(slotKey, rawOrNull) {
+        if (!rawOrNull) return;
       }
 
       function refreshSelectedMemberPhoto() {
         const target = el('sel-target').value;
         const rawImg = state.rawMemberImages[target];
         if (!rawImg) return;
-        const dataUrl = processPhotoPro(rawImg, state.cansonLevels, state.bgTolerance);
-        applyMemberPhoto(target, dataUrl);
+        const dna = extractBrowserDnaFromImage(rawImg);
+        applyPuppetDnaSlot(target, dna);
+        if (dna.plaque_url) {
+          el('plaque-photo').src = dna.plaque_url;
+          el('plaque-photo').classList.remove('hidden');
+          el('plaque-icon').classList.add('hidden');
+        }
       }
 
       // =========================================================================
@@ -1233,9 +1285,8 @@
           el('star-arm-l').style.transform = `rotate(${(-bass * 6).toFixed(2)}deg)`;
         }
 
-        // Posição e escala calibradas da boca (delicada sobre rosto real, maior no boneco nativo)
-        const mScale = state.hasStarPhoto ? 0.56 : 1.0;
-        el('mouth-anchor').setAttribute('transform', `translate(112, ${state.mouthY}) scale(${mScale})`);
+        // Boca limpa posicionada no centro do rosto chibi
+        el('mouth-anchor').setAttribute('transform', 'translate(111, 313)');
         if (vocal < 0.16) {
           setMouth(stepSide === 0 && bass > 0.52 ? 4 : 0);
         } else if (vocal < 0.38) {
@@ -1288,15 +1339,18 @@
             state.rustic = cfg.rustic;
             viewport.classList.toggle('mode-rustic', state.rustic);
           }
-          if (cfg.mouthY) state.mouthY = cfg.mouthY;
-          if (cfg.memberPhotos && typeof cfg.memberPhotos === 'object') {
-            ['star', 'left', 'right', 'drummer'].forEach((slot) => {
-              applyMemberPhoto(slot, cfg.memberPhotos[slot] || null);
-            });
-          } else if (cfg.starPhotoDataUrl) {
-            applyMemberPhoto('star', cfg.starPhotoDataUrl);
+          if (cfg.plaquePhotoDataUrl) {
+            el('plaque-photo').src = cfg.plaquePhotoDataUrl;
+            el('plaque-photo').classList.remove('hidden');
+            el('plaque-icon').classList.add('hidden');
           } else {
-            ['star', 'left', 'right', 'drummer'].forEach((slot) => applyMemberPhoto(slot, null));
+            el('plaque-photo').classList.add('hidden');
+            el('plaque-icon').classList.remove('hidden');
+          }
+          if (cfg.puppetDna && typeof cfg.puppetDna === 'object') {
+            ['star', 'left', 'right', 'drummer'].forEach((slot) => {
+              if (cfg.puppetDna[slot]) applyPuppetDnaSlot(slot, cfg.puppetDna[slot]);
+            });
           }
           if (cfg.shots && cfg.shots.length) {
             state.shots = cfg.shots;
@@ -1449,13 +1503,12 @@
         const img = new Image();
         img.onload = () => {
           state.rawMemberImages[target] = img;
-          const dataUrl = processPhotoPro(img, state.cansonLevels, state.bgTolerance);
-          applyMemberPhoto(target, dataUrl);
+          refreshSelectedMemberPhoto();
           if (target === 'star') {
             state.cam = 'singer';
             setCamera('singer');
           }
-          el('live-status').textContent = `✨ Foto convertida em Canson 300g aplicada em: ${target.toUpperCase()}`;
+          el('live-status').textContent = `✨ Boneco de papel gerado da foto em: ${target.toUpperCase()}`;
           URL.revokeObjectURL(url);
         };
         img.src = url;
@@ -1464,7 +1517,20 @@
       el('btn-reset-member').addEventListener('click', () => {
         const target = el('sel-target').value;
         delete state.rawMemberImages[target];
-        applyMemberPhoto(target, null);
+        if (target === 'star') {
+          applyPuppetDnaSlot('star', {
+            skin_hex: '#eac4a8',
+            hair_hex: '#1e1a18',
+            hair_style: 'short_tuft',
+            has_beard: false,
+            has_mustache: false,
+            beard_hex: '#231e1c',
+            shirt_hex: '#191818',
+            overshirt_hex: ''
+          });
+          el('plaque-photo').classList.add('hidden');
+          el('plaque-icon').classList.remove('hidden');
+        }
         el('live-status').textContent = `Boneco padrão restaurado em: ${target}`;
       });
 

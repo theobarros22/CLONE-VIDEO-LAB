@@ -1,109 +1,143 @@
-﻿# CLONE VIDEO LAB â—† Control Center
+﻿# 🎬 CLONE VIDEO LAB
 
-EstÃºdio local *Broadcast Control Center* para **engenharia reversa forense de vÃ­deos virais**, **conversÃ£o de fotos e vÃ­deos reais em bonecos articulados (Identity Lock)** e **criaÃ§Ã£o/clonagem de vÃ­deos em massa em Full HD (`1080Ã—1920`)**.
+**Estúdio de Clonagem Reversa de Vídeos, Transformação Artística "Banda de Papel" (Stop-Motion 2.5D) e Produção em Lote com Sincronia Musical & Lip-Sync.**
 
-Une a decupagem plano a plano do [`JuneYaooo/rea-video`](https://github.com/JuneYaooo/rea-video) a mÃºltiplos motores determinÃ­sticos de renderizaÃ§Ã£o, *scopes* de vÃ­deo em tempo real e controle de qualidade broadcast (`-14.0 LUFS` / True-Peak).
+[![License: MIT](https://img.shields.io/badge/License-MIT-16a34a?style=flat-square)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-2563eb?style=flat-square)](studio_server.py)
+[![Stop-Motion](https://img.shields.io/badge/Cadência-12fps%20em%2024fps-dc2626?style=flat-square)](docs/PADRAO_OURO_BANDA_DE_PAPEL.md)
+[![Audio QA](https://img.shields.io/badge/Broadcast%20QA--14.0%20LUFS%20%7C%20True--Peak-f59e0b?style=flat-square)](studio_server.py)
 
----
-
-## Principais Recursos
-
-- **Broadcast Control Center Web (`app/index.html` + `studio_server.py`)**
-  - **Program Monitor `9:16` + Modo ComparaÃ§Ã£o (`REF â†” CLONE`)** sincronizados ao *timecode*;
-  - **Video Scopes ao Vivo em `<canvas>`**: *Vectorscope*, *RGB Parade* e *Luma Waveform* lendo os pixels reais do player;
-  - **Media Pool com *Identity Lock* AutomÃ¡tico**: envie uma foto real (`+ FOTO REAL`) ou extraia uma pessoa de um vÃ­deo (`âœ‚ RVM GPU: VÃ­deo â†’ Boneco Alpha`) usando **YuNet ONNX** + **GrabCut** / **Robust Video Matting (`RVM`)** + quantizaÃ§Ã£o perceptual CIE LAB estilo papel **Canson 300g (`#FAF4E8`)**;
-  - **Timeline Multi-Pista (`V3 LOOK/FX`, `V2 ID LOCK`, `V1 PICTURE`)**: tira de miniaturas clicÃ¡vel gerada diretamente do `breakdown.json` clonado;
-  - **Batch Matrix (ProduÃ§Ã£o em Massa)**: tabela responsiva para disparar dezenas de vÃ­deos na fila SQLite multi-worker trocando elenco, trilha, letras, performance e motor visual.
-- **Motores Visuais Integrados (`1080Ã—1920`, `24 fps`)**
-  1. **`papercraft_cdp` (*Papercraft Stop-Motion 2.5D*)**: palco de 6 planos Z renderizado deterministicamente quadro a quadro via Chrome Headless CDP (`12 fps` "em dois"), 5 bocas recortadas, violÃ£o/guitarra/danÃ§a sincronizados via FFT e arco de luz (dia â†’ pÃ´r do sol â†’ noite com bokeh);
-  2. **`desenho_tinta_retro` (*Tinta & Pino*)**: marionete vintage em nanquim e papel envelhecido com cinemÃ¡tica direta (FK) de 2 segmentos, pinos de latÃ£o (`#D4AF37`), desalinhamento cromÃ¡tico Cb/Cr de `2px` + grÃ£o de filme e legenda `#FFE21A` pÃ³s-grade;
-  3. **`clone_impacto` (*Fast-Cut Impact*)**: cortes rÃ¡pidos cravados no *blueprint*, soco de zoom anti-watermark, flash + glitch RGB nas transiÃ§Ãµes e legenda mÃ¡quina de escrever com destaque dinÃ¢mico na palavra falada.
-- **Lip-Sync FonÃ©tico PT-BR & ExportaÃ§Ã£o EDL**
-  - Alinhamento silÃ¡bico/vocÃ¡lico em portuguÃªs (`Silero VAD` via `sherpa-onnx` + ponderaÃ§Ã£o vocÃ¡lica);
-  - ExportaÃ§Ã£o em 1 clique para **EDL JSON frame-exact** (`POST /api/export-edl`) e masterizaÃ§Ã£o automÃ¡tica **EBU R128 (`-14.0 LUFS`, `TP â‰¤ -1.5 dBTP`)**.
+<div align="center">
+  <img src="docs/gallery/05_beatles_dont_let_me_down_preview.gif" alt="Demonstração Animada — The Beatles em Banda de Papel Stop-Motion 12fps" width="100%" />
+  <p><em>Acima: Foto real dos Beatles transformada no <strong>Frame Mestre Padrão Ouro Banda de Papel</strong> (Etapa 1) e animada a <strong>12 fps ("em dois")</strong> sincronizada com "Don't Let Me Down" (Etapa 2) — <a href="docs/gallery/06_beatles_dont_let_me_down_amostra_40s.mp4">▶ Assistir amostra MP4 com áudio (40s)</a>.</em></p>
+</div>
 
 ---
 
-## InstalaÃ§Ã£o RÃ¡pida
+## O Que o Nosso Projeto, Motor e Programa Fazem
 
-PrÃ©-requisitos: **Python 3.11+**, **FFmpeg** no `PATH` e **Google Chrome / Microsoft Edge** (para o motor `papercraft_cdp` em 1080p).
+O **CLONE VIDEO LAB** é uma estação completa (servidor Python local + interface web estilo **Broadcast Control Center** + motores CLI em Full HD `1920×1080` / `1080×1920`) projetada para **clonar a estrutura narrativa/rítmica de vídeos de referência** e **transformar fotos ou cenas reais em animações artesanais consistentes** em escala de lote.
 
-```powershell
-# 1. Clone o repositÃ³rio
-git clone https://github.com/theobarros22/CLONE-VIDEO-LAB.git
-cd CLONE-VIDEO-LAB
+### 1. Fluxo Oficial em 2 Etapas com *Approval Gate* (`Padrão Ouro Banda de Papel`)
+Aprendemos e travamos como regra arquitetural do projeto (documentada em [`docs/PADRAO_OURO_BANDA_DE_PAPEL.md`](docs/PADRAO_OURO_BANDA_DE_PAPEL.md) e [`AGENTS.md`](AGENTS.md)) que **nunca se deve colar cabeças fotográficas cruas sobre bonecos desenhados nem usar bordas brancas de figurinha**. Em vez disso, o sistema opera em **duas etapas rigorosas**:
 
-# 2. Crie o ambiente virtual e instale as dependÃªncias
-python -m venv .venv
-.\.venv\Scripts\pip install opencv-python-headless numpy pillow pyyaml onnxruntime sherpa-onnx
+| Etapa 1 — Foto Real → Frame Mestre no Estilo (Aprovação) | Etapa 2 — Animação Stop-Motion 12 fps + Música & Lip-Sync |
+| :---: | :---: |
+| ![Foto Real de Entrada](docs/gallery/01_foto_real_entrada_beatles.jpg) | ![Frame Mestre Aprovado](docs/gallery/02_frame_mestre_aprovado_beatles.jpg) |
+| **Entrada:** Fotografia real de 1 pessoa, dupla ou banda inteira preservando instrumentos, figurinos, poses e arquitetura do cenário. | **Frame Mestre Aprovado:** Cena inteira convertida em papel Canson fosco (rostos ovais sem nariz, olhos ovais pretos, bochechas rosadas, bocas bordô limpas e sombras escuras curtas de `2–3px`). |
 
-# 3. (Opcional) Instale o motor forense rea-video para decompor novos vÃ­deos de referÃªncia
-git clone https://github.com/JuneYaooo/rea-video.git rea-video
-.\.venv\Scripts\pip install -e "./rea-video[ocr,asr]"
+Após a aprovação visual do **Frame Mestre**, o motor `scripts/animate_approved_papercraft.py` anima **100% em cima do desenho aprovado** (zero perda de identidade ou alucinação entre quadros):
+
+![Os 4 Estados Coreografados da Animação](docs/gallery/04_quadro_4_estados_animacao.jpg)
+
+- **Replacement Animation de Bocas (5 recortes em *4× Supersampling* a `12 fps`):**
+  - Reconstrói o papel Canson liso de cada rosto para manter **todas as bocas fechadas** nos trechos instrumentais;
+  - Abre e alterna sílaba por sílaba (`M0_CLOSED`, `M1_SMALL`, `M2_MEDIUM`, `M3_WIDE_ORIG`, `M4_ROUND_OH`) **apenas nos músicos que estão cantando naquele compasso** (ex.: solo de John Lennon no verso vs. harmonia de Paul & George em *"Ooh, she does"* vs. trio completo no refrão *"Don't let me down!"*);
+- **Piscadas Escalonadas em Papel:** Cada personagem pisca em ciclos primos independentes por 2 quadros de stop-motion;
+- **Cinemática Física 12 fps Guiada por FFT Real do Áudio:**
+  - **Graves (`45–165 Hz`):** Balanço angular independente das cabeças sobre as golas e pulsação vertical de maquete;
+  - **Voz (`280–3200 Hz`):** Abertura fonética proporcional à energia vocal real de cada sílaba;
+  - **Caixa & Pratos (`4.5–10.5 kHz`):** Mãos palhetando as cordas dos instrumentos, baquetas alternadas na bateria e oscilação física dos pratos de latão;
+- **Direção Multicâmera Automática:** Alterna *Plano Geral Estúdio*, *Punch-in de Refrão*, *Close Vocalista Solo*, *Dupla de Harmonia* e *Close Virada de Bateria* respeitando janelas rítmicas de `2.5s–4.5s`.
+
+---
+
+### 2. O Programa Interativo (`studio_server.py` + `app/index.html`)
+
+Ao iniciar o **CLONE VIDEO LAB** (`http://127.0.0.1:8795`), você opera uma central especializada em clonagem em lote e pós-ajuste rápido:
+
+```mermaid
+flowchart TB
+    subgraph COL_ESQ["Coluna Esquerda — Fila Especializada"]
+        INBOX["📥 VÍDEOS A CLONAR\nDrag & Drop em lote · Abrir Pasta inteira\nThumbnails 16:9 grandes · Botão Clonar Todos"]
+        DONE["✅ VÍDEOS JÁ CLONADOS\nThumbnails reais · Score QC · Manifesto .clone.json\nClique em qualquer vídeo p/ abrir e ajustar"]
+    end
+
+    subgraph CENTRO["Centro — Monitor Broadcast & Clone Workbench"]
+        MON["📺 Program Monitor + Reference Viewer\nScopes em Tempo Real (Waveform / Vectorscope / RGB Parade)"]
+        WB["🛠 CLONE WORKBENCH\nTrocar Legendas · Trocar Música de Fundo · Trocar Boneco\nInserir Marca d'Água PNG RGBA · 🔄 Refazer c/ Lip-Sync"]
+        TL["🎞 Timeline Editável de 6 Pistas\nV2 Overlays · V1 Planos · A1 Voz · A2 Música · SUB · CAM\nZoom 1x–8x · Trim · Trava 🔒 · Undo Ctrl+Z"]
+    end
+
+    INBOX -->|"Decomposição rea-video + Render"| DONE
+    DONE -->|"Clique no Card"| MON
+    MON --> WB
+    WB -->|"POST /api/rebuild-clone"| DONE
+    DONE --> TL
 ```
 
----
-
-## Como Usar
-
-### 1. Abrir o Control Center (Interface Completa)
-
-```powershell
-.\scripts\start-CLONE-VIDEO-LAB.ps1
-```
-
-Acesse **`http://127.0.0.1:8795`** no navegador:
-1. Na coluna esquerda (**Media Pool**), clique em **`+ FOTO REAL`** para transformar qualquer retrato em um boneco *Identity-Locked* (ou use a aba **Clone Ingest** â†’ **`âœ‚ RVM GPU`** sobre um vÃ­deo em `inbox/`).
-2. Abra a aba **`BATCH MATRIX (MASSA)`**, escolha o **Motor**, o **Blueprint**, a **Foto**, o **Ãudio** e as **Letras**, e clique em **`ðŸš€ DISPARAR LOTE NA FILA`**.
-3. Clique em **`â–¶ Ver no Monitor`** na fila de jobs para inspecionar o resultado com *Vectorscope*, *RGB Parade* e comparaÃ§Ã£o lado a lado com a referÃªncia original.
-
-### 2. Uso via Linha de Comando (CLI)
-
-```powershell
-# Converter foto real em recorte Papercraft 300g + metadados faciais (.meta.json)
-.\.venv\Scripts\python.exe scripts\photo_to_papercraft.py assets\foto.jpg -o assets\foto_cutout.png
-
-# Renderizar 1 vÃ­deo Full HD 1080x1920 sincronizado Ã  mÃºsica
-.\.venv\Scripts\python.exe scripts\render_papercraft_mp4.py `
-  --photo assets\foto.jpg `
-  --audio inbox\musica.mp3 `
-  --instrument acoustic `
-  --duration 10 `
-  --title "Clone Show" `
-  -o remakes\show_1080p.mp4
-
-# Rodar fÃ¡brica em lote via manifesto YAML
-.\.venv\Scripts\python.exe scripts\batch_papercraft.py jobs\batch_example.yaml
-```
+#### Principais Módulos do Programa:
+1. **Engenharia Reversa de Vídeos (`rea-video` Bridge):**
+   - Detecta automaticamente todos os cortes de cena (`shots`), duração exata de cada plano, BPM, curva de energia e gera o `breakdown.json` + storyboard de referência.
+2. **Coluna Dupla de Clonagem em Massa (`Vídeos a Clonar` / `Vídeos Já Clonados`):**
+   - Arraste vários vídeos (ou abra uma pasta inteira do computador com `webkitdirectory`), dispare **`🚀 Clonar Todos`** e acompanhe os cards prontos logo abaixo com miniaturas reais extraídas por FFmpeg.
+3. **Clone Workbench (Reedição Não-Destrutiva Pós-Clone):**
+   - Clique em qualquer vídeo já clonado para alterar **frases da legenda**, **música de fundo**, **personagem**, aplicar **marca d'água** em qualquer canto e clicar em **`🔄 Refazer c/ Lip-Sync`** (`POST /api/rebuild-clone`).
+4. **Timeline de 6 Pistas Frame-Exact + EDL:**
+   - Régua de timecode clicável, waveform real de 180 colunas extraída do áudio, ajuste de ponto de corte (*trim*), travamento de planos aprovados (`🔒`), `Ctrl+Z` (*undo*) e exportação de `.vollare.edl.json`.
+5. **Motores Visuais Adicionais (`scripts/vollare_dispatch.py` & `scripts/render_papercraft_mp4.py`):**
+   - **`animate_approved_papercraft.py`:** Animação Stop-Motion 12 fps sobre Frame Mestre aprovado (*Padrão Ouro Banda de Papel*);
+   - **`estudio_papercraft_pro.html` + `render_papercraft_mp4.py`:** Palco 2.5D multi-camadas `Z0..Z5` renderizado via Chrome/Edge Headless DevTools Protocol (`MiniCDPClient` sem dependências externas);
+   - **`render_tinta_e_pino`:** Marionete editorial retrô com braços FK de 2 segmentos, pinos de latão, deslocamento cromático Cb/Cr e legendas `#FFE21A`;
+   - **`render_clone_impacto`:** Composição vertical de alto contraste com grade rítmica e tipografia de impacto.
+6. **Controle de Qualidade Broadcast (`QA Gate`):**
+   - Medição e normalização **EBU R128 (`-14.0 LUFS`)**, verificação **True-Peak (`<= -1.5 dBTP`)** e inspeção automática de integridade de stream via `ffprobe`.
 
 ---
 
-## Estrutura do Projeto
+## Estrutura do Repositório
 
 ```text
 CLONE-VIDEO-LAB/
-â”œâ”€â”€ app/
-â”‚   â””â”€â”€ index.html                     # Interface Broadcast Control Center
-â”œâ”€â”€ examples/
-â”‚   â”œâ”€â”€ estudio_papercraft_pro.html    # Palco 2.5D Pro (interativo + motor CDP 1080p)
-â”‚   â””â”€â”€ paper_stage_demo.html          # Demo leve de palco em camadas Z
-â”œâ”€â”€ scripts/
-â”‚   â”œâ”€â”€ photo_to_papercraft.py         # VisÃ£o computacional: YuNet + GrabCut + Canson CIE LAB
-â”‚   â”œâ”€â”€ render_papercraft_mp4.py       # Renderizador 1080x1920 CDP + FFmpeg
-â”‚   â”œâ”€â”€ vollare_dispatch.py            # Motores Clone Impacto, Tinta & Pino, RVM GPU e Lip-Sync PT-BR
-â”‚   â”œâ”€â”€ batch_papercraft.py            # Executor CLI de lotes YAML
-â”‚   â””â”€â”€ start-CLONE-VIDEO-LAB.ps1      # Inicializador rÃ¡pido do servidor local
-â”œâ”€â”€ jobs/
-â”‚   â””â”€â”€ batch_example.yaml             # Exemplo de manifesto de produÃ§Ã£o em massa
-â”œâ”€â”€ .agents/skills/
-â”‚   â””â”€â”€ papercraft-video-factory/      # Skill reutilizÃ¡vel para agentes de IA
-â”œâ”€â”€ studio_server.py                   # Orquestrador HTTP multi-thread + fila SQLite + Auto-QC
-â”œâ”€â”€ .env.example                       # VariÃ¡veis opcionais (VLM e bibliotecas externas)
-â””â”€â”€ LICENSE                            # LicenÃ§a MIT
+├── app/
+│   └── index.html                        # Interface Broadcast Control Center + Clone Workbench + Timeline 6 Pistas
+├── docs/
+│   ├── PADRAO_OURO_BANDA_DE_PAPEL.md     # Especificação completa da Direção de Arte e Fluxo de 2 Etapas
+│   └── gallery/                          # Imagens comparativas, GIF animado e amostra MP4 documentada
+├── examples/
+│   ├── estudio_papercraft_pro.html       # Palco interativo 2.5D Stop-Motion Canson (6 planos Z + WebAudio FFT)
+│   └── lote_exemplo.yaml                 # Exemplo de manifesto YAML para renderização em lote
+├── scripts/
+│   ├── animate_approved_papercraft.py    # Motor Etapa 2: anima Frame Mestre aprovado em 12fps + Lip-Sync + FFT
+│   ├── photo_to_papercraft.py            # Extrator de DNA visual (pele, cabelo, barba, roupa) p/ bonecos de papel
+│   ├── render_papercraft_mp4.py          # Renderizador Full HD via Chrome Headless CDP + FFmpeg
+│   ├── batch_papercraft.py               # Executor paralelo de lotes YAML/JSON
+│   ├── vollare_dispatch.py               # Motores Tinta & Pino FK, Clone Impacto, RVM Alpha e alinhamento fonético
+│   └── start-clone-video-lab.ps1         # Script rápido de inicialização no Windows
+├── AGENTS.md                             # Regras permanentes de arquitetura e direção de arte para agentes de IA
+└── studio_server.py                      # Servidor HTTP/API local (porta 8795), fila de jobs, EDL e QA Broadcast
 ```
 
 ---
 
-## LicenÃ§a
+## Como Executar
 
-DistribuÃ­do sob a licenÃ§a **MIT**. Veja [`LICENSE`](LICENSE) para mais informaÃ§Ãµes.
+### 1. Requisitos
+- **Python 3.10+** com `numpy`, `opencv-python` (`cv2`), `Pillow`
+- **FFmpeg** e **FFprobe** disponíveis no `PATH`
+- **Google Chrome** ou **Microsoft Edge** (para o modo opcional Headless CDP HTML/SVG)
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\pip install numpy opencv-python pillow pyyaml
+Copy-Item .env.example .env
+```
+
+### 2. Abrir o Estúdio Completo no Navegador
+```powershell
+.\.venv\Scripts\python.exe studio_server.py --host 127.0.0.1 --port 8795
+```
+Acesse **`http://127.0.0.1:8795`**.
+
+### 3. Animar um Frame Mestre Aprovado com Música via CLI (Etapa 2)
+```powershell
+.\.venv\Scripts\python.exe scripts\animate_approved_papercraft.py `
+  --master docs\gallery\02_frame_mestre_aprovado_beatles.jpg `
+  --audio inbox\sua_musica.m4a `
+  -o remakes\clipe_animado_1080p.mp4
+```
+
+---
+
+## Licença
+Distribuído sob a licença **MIT** — veja [`LICENSE`](LICENSE).

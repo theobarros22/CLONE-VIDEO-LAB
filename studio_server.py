@@ -67,6 +67,7 @@ if VOLLARE_ROOT.is_dir():
     except Exception:
         pass
 
+from animate_approved_papercraft import render_animated_music_video  # noqa: E402
 from photo_to_papercraft import photo_to_papercraft  # noqa: E402
 from render_papercraft_mp4 import find_headless_browser, render_video  # noqa: E402
 from vollare_dispatch import (  # noqa: E402
@@ -1146,8 +1147,17 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
             except Exception:
                 pass
 
-        update_job(job_id, progress=48, detail=f"[{motor_name}] Renderizando 1080x1920 c/ Lip-Sync na música...")
-        if motor_name == "foto_real_papercraft":
+        update_job(job_id, progress=48, detail=f"[{motor_name}] Renderizando 1080p c/ Lip-Sync na música...")
+        if motor_name == "banda_de_papel_2_etapas":
+            master_frame = scene_photo_path or (WS_ROOT / "docs" / "gallery" / "02_frame_mestre_aprovado_beatles.jpg")
+            aud_in = audio_path or (WS_ROOT / "inbox" / "beatles_dont_let_me_down.m4a")
+            render_animated_music_video(
+                master_path=master_frame,
+                audio_path=aud_in,
+                output_mp4=out_mp4,
+                duration=duration,
+            )
+        elif motor_name == "foto_real_papercraft":
             assert scene_photo_path is not None
             render_foto_real_papercraft(
                 photo_path=scene_photo_path,

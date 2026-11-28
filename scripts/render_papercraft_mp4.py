@@ -354,21 +354,8 @@ def _render_via_chrome_cdp(
                 break
             time.sleep(0.1)
 
-        member_photos: dict[str, str] = {}
-        mouth_svg_y = 325.0
-        if cutout_png is not None and cutout_png.is_file() and meta.get("valid_head"):
-            for m_info in meta.get("members") or []:
-                m_path = Path(m_info["path"])
-                slot = m_info.get("slot") or "star"
-                if m_path.is_file():
-                    b64_m = base64.b64encode(m_path.read_bytes()).decode("ascii")
-                    member_photos[slot] = f"data:image/png;base64,{b64_m}"
-            if not member_photos:
-                b64_img = base64.b64encode(cutout_png.read_bytes()).decode("ascii")
-                member_photos["star"] = f"data:image/png;base64,{b64_img}"
-            # Mapeia mouth_y_norm da caixa anatômica 48x50 (x=88, y=286) para o palco SVG 306x544!
-            mouth_svg_y = round(286.0 + float(meta.get("mouth_y_norm", 0.69)) * 50.0, 1)
-            mouth_svg_y = float(np.clip(mouth_svg_y, 312.0, 333.0))
+        puppet_dna = meta.get("puppet_dna") or {}
+        plaque_b64 = meta.get("plaque_thumb_b64") or ""
 
         default_shots = shot_schedule or [
             {"start": i * 1.8, "end": (i + 1) * 1.8, "cam": ["wide", "singer", "left", "wide", "right"][i % 5], "sky": ["day", "sunset", "dusk"][min(2, i // 2)]}
@@ -377,9 +364,9 @@ def _render_via_chrome_cdp(
         cfg_payload = {
             "title": title,
             "instrument": instrument,
-            "rustic": True,
-            "mouthY": mouth_svg_y,
-            "memberPhotos": member_photos,
+            "rustic": False,
+            "puppetDna": puppet_dna,
+            "plaquePhotoDataUrl": plaque_b64,
             "shots": default_shots,
             "duration": total_frames / 24.0,
         }
