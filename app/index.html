@@ -318,6 +318,65 @@
       outline-offset: 4px;
     }
 
+    /* Cards de Vídeo com Thumbnail Grande (modern-web-guidance `card`: <article> + <img> direto + ::after stretched action) */
+    article.vid-card {
+      container-type: inline-size;
+      display: flex;
+      flex-direction: column;
+      background: #101824;
+      border: 2px solid #1e2d42;
+      border-radius: 8px;
+      overflow: hidden;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    article.vid-card.is-active {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.32);
+    }
+    article.vid-card > img.vid-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #05080c;
+      display: block;
+    }
+    article.vid-card:has(button.card-action) {
+      position: relative;
+    }
+    article.vid-card button.card-action {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    article.vid-card button.card-action::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    article.vid-card button.card-action:focus-visible {
+      outline: none;
+    }
+    article.vid-card:has(button.card-action:focus-visible) {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
+    }
+    article.vid-card:has(button.card-action:hover) {
+      border-color: #38bdf8;
+    }
+    article.vid-card:has(button.card-action) button:not(.card-action),
+    article.vid-card:has(button.card-action) a {
+      position: relative;
+      z-index: 1;
+    }
+    .drop-zone.drag-over {
+      border-color: var(--cyan) !important;
+      background: rgba(34, 211, 238, 0.1) !important;
+    }
+
     /* Modal Inspector com Light-Dismiss (modern-web-guidance `light-dismiss-a-dialog`) */
     dialog#dlg-shot-inspector {
       background: #0c121b;
@@ -386,47 +445,53 @@
   <!-- ===================================================================== -->
   <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2 p-2 min-h-0">
 
-    <!-- COLUNA ESQUERDA (3 cols): MEDIAPOOL + RENDER QUEUE -->
+    <!-- COLUNA ESQUERDA (3 cols): VÍDEOS A CLONAR (TOPO) + VÍDEOS JÁ CLONADOS (BASE) -->
     <section class="lg:col-span-3 flex flex-col gap-2 min-h-0">
 
-      <!-- MEDIAPOOL · IDENTITY LOCK -->
-      <div class="panel-box flex-1 flex flex-col min-h-[250px]">
+      <!-- CAIXA 1 (TOPO): VÍDEOS A SEREM CLONADOS (DRAG & DROP + ABRIR PASTA + THUMBS GRANDES) -->
+      <div id="inbox-dropzone" class="drop-zone panel-box flex flex-col min-h-[265px] transition-colors">
         <div class="panel-hdr">
-          <span class="flex items-center gap-1.5"><span class="text-cyan-400">◆</span> MEDIAPOOL · IDENTITY LOCK</span>
-          <span id="media-count" class="font-mono text-[#7f93ad]">0 ITEMS</span>
+          <span class="flex items-center gap-1.5"><span class="text-amber-400">📥</span> VÍDEOS A CLONAR</span>
+          <span id="source-count" class="font-mono text-[#7f93ad]">0 VÍDEOS</span>
         </div>
 
-        <div class="p-2 border-b border-[#1d2939] flex flex-wrap items-center justify-between gap-1.5">
-          <div class="flex gap-1 text-[10px] font-bold">
-            <button data-mfilter="all" type="button" class="mfilter-btn px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-500/40 cursor-pointer">ALL</button>
-            <button data-mfilter="vollare" type="button" class="mfilter-btn px-2 py-0.5 rounded bg-[#111923] text-amber-300 border border-amber-500/40 cursor-pointer" title="Ativos prontos de L:\bibliotecas\PAPERCRAFT e L:\bibliotecas\SOM">VOLLARE</button>
-            <button data-mfilter="cast" type="button" class="mfilter-btn px-2 py-0.5 rounded bg-[#111923] text-[#7f93ad] border border-[#1d2939] cursor-pointer">CAST</button>
-            <button data-mfilter="ref" type="button" class="mfilter-btn px-2 py-0.5 rounded bg-[#111923] text-[#7f93ad] border border-[#1d2939] cursor-pointer">REFS</button>
-            <button data-mfilter="render" type="button" class="mfilter-btn px-2 py-0.5 rounded bg-[#111923] text-[#7f93ad] border border-[#1d2939] cursor-pointer">MP4</button>
-          </div>
+        <div class="p-2 border-b border-[#1d2939] space-y-1.5 bg-[#090e15]">
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <div class="flex gap-1">
+              <input id="inp-add-videos" name="add_videos" type="file" accept="video/*" multiple class="visually-hidden" />
+              <label for="inp-add-videos" class="file-trigger px-2 py-1 rounded bg-[#162231] border border-[#2c4059] text-slate-100 font-bold text-[10px] cursor-pointer" title="Selecionar um ou vários vídeos do computador">
+                + Vídeos
+              </label>
 
-          <div class="flex gap-1">
-            <input id="inp-upload-photo" name="upload_photo" type="file" accept="image/*" class="visually-hidden" />
-            <label for="inp-upload-photo" class="file-trigger px-2 py-0.5 rounded bg-cyan-500 text-slate-950 font-bold text-[10px] cursor-pointer" title="Envia foto real e gera Identity Lock Papercraft automaticamente!">
-              + FOTO REAL
-            </label>
-            <input id="inp-upload-media" name="upload_media" type="file" accept="video/*,audio/*" class="visually-hidden" />
-            <label for="inp-upload-media" class="file-trigger px-2 py-0.5 rounded bg-[#162231] border border-[#2c4059] text-slate-200 font-semibold text-[10px] cursor-pointer">
-              + MÍDIA
-            </label>
+              <input id="inp-add-folder" name="add_folder" type="file" webkitdirectory multiple class="visually-hidden" />
+              <label for="inp-add-folder" class="file-trigger px-2 py-1 rounded bg-[#162231] border border-[#2c4059] text-amber-200 font-bold text-[10px] cursor-pointer" title="Abrir uma pasta inteira de vídeos do computador">
+                📁 Abrir Pasta
+              </label>
+            </div>
+
+            <button id="btn-clone-all-inbox" type="button" class="px-2.5 py-1 rounded bg-amber-400 text-slate-950 font-black text-[10px] cursor-pointer" title="Clona automaticamente em lote todos os vídeos desta caixa">
+              🚀 Clonar Todos
+            </button>
+          </div>
+          <div class="text-[10px] text-[#7f93ad] text-center py-0.5 rounded border border-dashed border-[#24364d]">
+            Arraste vídeos MP4 / MOV aqui dentro ou abra uma pasta
           </div>
         </div>
 
-        <div id="mediapool-grid" class="p-2 grid grid-cols-3 gap-1.5 overflow-y-auto max-h-[255px]"></div>
+        <div id="source-videos-grid" class="tl-scroller p-2 grid grid-cols-1 auto-rows-max content-start gap-2.5 overflow-y-auto max-h-[245px]"></div>
       </div>
 
-      <!-- RENDER QUEUE · BATCH JOBS -->
-      <div class="panel-box flex flex-col min-h-[210px]">
+      <!-- CAIXA 2 (BASE): VÍDEOS JÁ CLONADOS & PRONTOS (CLIQUE P/ ABRIR E AJUSTAR) -->
+      <div class="panel-box flex-1 flex flex-col min-h-[280px]">
         <div class="panel-hdr">
-          <span class="flex items-center gap-1.5"><span class="text-amber-400">◆</span> RENDER QUEUE · JOBS</span>
-          <span id="worker-pool-lbl" class="font-mono text-[#7f93ad]">WORKERS 0/2</span>
+          <span class="flex items-center gap-1.5"><span class="text-emerald-400">✅</span> VÍDEOS JÁ CLONADOS</span>
+          <span id="worker-pool-lbl" class="font-mono text-[#7f93ad]">0 PRONTOS</span>
         </div>
-        <div id="jobs-list" class="p-2 space-y-2 overflow-y-auto max-h-[205px]"></div>
+
+        <!-- Faixa compacta de progresso somente enquanto há clonagem/rebuild rodando -->
+        <div id="jobs-list" class="px-2 pt-1.5 space-y-1.5 empty:hidden"></div>
+
+        <div id="cloned-videos-grid" class="tl-scroller p-2 grid grid-cols-1 auto-rows-max content-start gap-2.5 overflow-y-auto max-h-[300px]"></div>
       </div>
 
     </section>
@@ -647,11 +712,21 @@
           <span class="flex items-center gap-1.5"><span class="text-cyan-400">◆</span> REFERENCE VIEWER</span>
           <span id="ref-viewer-tag" class="font-mono text-[10px] text-amber-300">IDENTITY SHEET</span>
         </div>
-        <div class="p-2 flex flex-col items-center">
-          <img id="ref-viewer-img" src="/files/out/abandadepapel/storyboard.jpg" alt="Folha de referência ativa" class="w-full h-[158px] object-cover rounded border border-[#1d2939] bg-black" />
-          <div class="w-full flex items-center justify-between text-[10px] font-mono text-[#7f93ad] mt-1.5">
+        <div class="p-2 flex flex-col items-center gap-1.5">
+          <img id="ref-viewer-img" src="/files/out/abandadepapel/storyboard.jpg" alt="Folha de referência ativa" class="w-full h-[146px] object-cover rounded border border-[#1d2939] bg-black" />
+          <div class="w-full flex items-center justify-between text-[10px] font-mono text-[#7f93ad]">
             <span id="ref-viewer-name" class="truncate">storyboard.jpg</span>
-            <a href="/files/examples/estudio_papercraft_pro.html" target="_blank" rel="noopener" class="text-cyan-300 font-semibold no-underline">Abrir Palco 2.5D ↗</a>
+            <a href="/files/examples/estudio_papercraft_pro.html" target="_blank" rel="noopener" class="text-cyan-300 font-semibold no-underline">Palco 2.5D ↗</a>
+          </div>
+          <div class="w-full flex items-center gap-1 pt-1 border-t border-[#1d2939]">
+            <input id="inp-upload-photo" name="upload_photo" type="file" accept="image/*" class="visually-hidden" />
+            <label for="inp-upload-photo" class="file-trigger flex-1 text-center py-1 rounded bg-cyan-500 text-slate-950 font-bold text-[10px] cursor-pointer" title="Enviar Foto Real para virar Boneco Identity-Locked">
+              + FOTO REAL
+            </label>
+            <input id="inp-upload-media" name="upload_media" type="file" accept="audio/*,video/*" class="visually-hidden" />
+            <label for="inp-upload-media" class="file-trigger flex-1 text-center py-1 rounded bg-[#162231] border border-[#2c4059] text-emerald-200 font-bold text-[10px] cursor-pointer" title="Enviar nova Música de Fundo MP3/WAV">
+              + MÚSICA
+            </label>
           </div>
         </div>
       </div>
@@ -697,13 +772,57 @@
   </main>
 
   <!-- ===================================================================== -->
-  <!-- DOCK INFERIOR: TIMELINE NLE v2 EDITÁVEL (6 PISTAS + RÉGUA + EDL LOCK) -->
+  <!-- DOCK INFERIOR: TIMELINE ESPECIALIZADA EM CLONAGEM & REBUILD DO CLONE  -->
   <!-- ===================================================================== -->
-  <footer class="bg-[#090d13] border-t border-[#1d2939] p-2 shrink-0 select-none">
-    <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#7f93ad] mb-1.5 px-1">
+  <footer class="bg-[#090d13] border-t border-[#1d2939] p-2 shrink-0 select-none space-y-2">
+
+    <!-- BARRA RÁPIDA DE AJUSTE DO CLONE ABERTO (LEGENDA + MÚSICA + MARCA D'ÁGUA + REFAZER C/ LIP-SYNC!) -->
+    <div id="clone-workbench" class="p-2 rounded-lg bg-[#0d141f] border border-[#22344a] grid grid-cols-1 lg:grid-cols-12 gap-2 items-end">
+      <div class="lg:col-span-4">
+        <label for="wb-lyrics" class="flex items-center justify-between text-[10px] font-bold text-yellow-300 mb-1">
+          <span>💬 LEGENDAS DO CLONE (separe trechos com |)</span>
+          <span id="wb-active-label" class="font-mono text-cyan-300 truncate max-w-[170px]">Clone Ativo</span>
+        </label>
+        <input id="wb-lyrics" name="wb_lyrics" type="text" value="Que o nosso amor viva | Minha dádiva | Palavras ao vento" class="w-full px-2.5 py-1.5 rounded bg-[#070b10] border border-[#2c4059] text-xs text-white" />
+      </div>
+
+      <div class="lg:col-span-2">
+        <label for="wb-audio" class="block text-[10px] font-bold text-emerald-300 mb-1">🎵 MÚSICA DE FUNDO</label>
+        <select id="wb-audio" name="wb_audio" class="w-full px-2 py-1.5 rounded bg-[#070b10] border border-[#2c4059] text-xs text-white"></select>
+      </div>
+
+      <div class="lg:col-span-2">
+        <label for="wb-photo" class="block text-[10px] font-bold text-cyan-300 mb-1">🎭 BONECO / ELENCO</label>
+        <select id="wb-photo" name="wb_photo" class="w-full px-2 py-1.5 rounded bg-[#070b10] border border-[#2c4059] text-xs text-white"></select>
+      </div>
+
+      <div class="lg:col-span-2">
+        <label for="wb-wm-text" class="block text-[10px] font-bold text-amber-300 mb-1">🏷 MARCA D'ÁGUA</label>
+        <div class="flex gap-1">
+          <input id="wb-wm-text" name="wb_wm_text" type="text" placeholder="@SuaMarca" class="w-full px-2 py-1.5 rounded bg-[#070b10] border border-[#2c4059] text-xs text-white" />
+          <select id="wb-wm-pos" name="wb_wm_pos" aria-label="Posição da marca d'água" class="px-1.5 py-1.5 rounded bg-[#070b10] border border-[#2c4059] text-[11px] text-amber-200">
+            <option value="off">Off</option>
+            <option value="bottom-right">Inf. Dir</option>
+            <option value="top-right">Sup. Dir</option>
+            <option value="bottom-left">Inf. Esq</option>
+            <option value="center">Centro</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="lg:col-span-2 flex flex-col gap-1">
+        <label for="wb-motor" class="visually-hidden">Motor do Clone</label>
+        <select id="wb-motor" name="wb_motor" class="w-full px-2 py-1 rounded bg-[#070b10] border border-amber-500/40 text-[11px] text-amber-200"></select>
+        <button id="btn-wb-rebuild" type="button" class="w-full py-1.5 px-2 rounded bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px] cursor-pointer" title="Refaz o vídeo clonado sincronizando a boca e o ritmo na nova música, com a nova legenda e marca d'água!">
+          🔄 Refazer c/ Lip-Sync
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#7f93ad] px-1">
       <div class="flex items-center gap-2 min-w-0">
-        <span class="font-bold text-slate-200">◆ TIMELINE NLE v2 · EDL VOLLARE</span>
-        <span id="tl-summary" class="truncate text-cyan-300/90">16 SHOTS · 960f (24p) · 145.6 BPM</span>
+        <span class="font-bold text-slate-200">◆ PLANO DO VÍDEO CLONADO (CORTES · LEGENDAS · MÚSICA)</span>
+        <span id="tl-summary" class="truncate text-cyan-300/90">16 PLANOS · 960f (24p) · 145.6 BPM</span>
       </div>
 
       <!-- Barra de Ferramentas Interativa da Timeline -->
@@ -886,6 +1005,9 @@
         edlState: null,
         undoDepth: 0,
         waveform: { bpm: 145.6, duration: 40.0, beat_step: 0.412, music_peaks: [], vocal_peaks: [] },
+        activeCloneRel: '',
+        activeCloneObj: null,
+        knownRunningJobs: new Set(),
         batchRows: [
           { id: 'clone_001', motor: 'papercraft_cdp', blueprint: 'abandadepapel', photo: 'out/abandadepapel/shots/shot_002.jpg', audio: 'inbox/abandadepapel_DgPaoHTljh7.mp4', title: 'Clone Show #01', lyrics: 'Que o nosso amor viva | Minha dádiva', instrument: 'acoustic', duration: 6 },
           { id: 'clone_002', motor: 'desenho_tinta_retro', blueprint: 'abandadepapel', photo: 'out/abandadepapel/shots/shot_012.jpg', audio: 'inbox/abandadepapel_DgPaoHTljh7.mp4', title: 'Clone Solo #02', lyrics: 'Palavras, palavras | Ao vento!', instrument: 'solo', duration: 6 }
@@ -964,94 +1086,199 @@
           : '<option value="">Envie um MP4 em + MÍDIA primeiro</option>';
       }
 
-      function renderMediaPool() {
-        const list = app.data.media.filter((m) => {
-          if (app.mediaFilter === 'vollare') return m.source === 'vollare';
-          if (app.mediaFilter === 'cast') return m.category === 'cast_locked' || m.category === 'photo' || m.category === 'vollare_cast' || m.category === 'vollare_stage';
-          if (app.mediaFilter === 'ref') return m.category === 'ref_video' || m.category === 'audio' || m.category === 'vollare_audio';
-          if (app.mediaFilter === 'render') return m.category === 'render';
-          return true;
-        });
-        el('media-count').textContent = `${list.length} ITEMS`;
+      function renderWorkbenchSelectors() {
+        const photos = app.data.media.filter((m) => m.category === 'cast_locked' || m.category === 'photo' || m.category === 'vollare_cast' || m.category === 'vollare_stage');
+        const audios = app.data.media.filter((m) => m.category === 'ref_video' || m.category === 'audio' || m.category === 'vollare_audio');
+        const engines = app.data.engines || FALLBACK_STATE.engines;
 
-        const grid = el('mediapool-grid');
-        grid.innerHTML = list.map((m) => {
-          const isImg = m.category === 'cast_locked' || m.category === 'photo' || m.category === 'vollare_cast' || m.category === 'vollare_stage';
-          const isVid = m.category === 'render' || m.category === 'ref_video';
-          const badge = m.source === 'vollare'
-            ? '<span class="absolute top-1 right-1 px-1 py-0.2 rounded bg-amber-400 text-slate-950 font-black text-[8px]">VOLLARE</span>'
-            : (m.locked ? '<span class="absolute top-1 right-1 px-1 py-0.2 rounded bg-emerald-500/90 text-slate-950 font-black text-[8px]">LOCKED ✓</span>' : '');
-          const thumbHtml = isImg
-            ? `<img src="${m.url}" alt="${m.name}" class="w-full h-16 object-cover bg-black rounded-t"/>`
-            : `<div class="w-full h-16 bg-[#070b10] rounded-t flex items-center justify-center font-mono text-[10px] text-cyan-300">${isVid ? '▶ MP4' : '♪ SOM'}</div>`;
-          return `
-            <button type="button" data-rel="${m.rel}" data-url="${m.url}" data-cat="${m.category}" data-name="${m.name}"
-              class="media-card relative text-left rounded bg-[#111923] border border-[#223247] hover:border-cyan-400 overflow-hidden cursor-pointer p-0">
-              ${badge}
-              ${thumbHtml}
-              <div class="p-1 text-[9px] font-mono truncate text-slate-300">${m.name}</div>
-            </button>
-          `;
-        }).join('');
+        const curPhoto = (app.activeCloneObj && app.activeCloneObj.photo) || app.selectedPhotoRel;
+        const curAudio = (app.activeCloneObj && app.activeCloneObj.audio) || app.selectedAudioRel;
+        const curMotor = (app.activeCloneObj && app.activeCloneObj.motor) || 'papercraft_cdp';
 
-        grid.querySelectorAll('.media-card').forEach((card) => {
-          card.addEventListener('click', () => {
-            const { rel, url, cat, name } = card.dataset;
-            if (cat === 'cast_locked' || cat === 'photo' || cat === 'vollare_cast' || cat === 'vollare_stage') {
-              app.selectedPhotoRel = rel;
-              el('ref-viewer-img').src = url;
-              el('ref-viewer-name').textContent = name;
-              el('ref-viewer-tag').textContent = cat.startsWith('vollare') ? 'VOLLARE LIB ✓' : (cat === 'cast_locked' ? 'IDENTITY LOCKED ✓' : 'RAW PHOTO');
-              el('status-text').textContent = `CAST ATIVO: ${name.slice(0, 16)}`;
-            } else if (cat === 'render' || cat === 'ref_video') {
+        const wbPhoto = el('wb-photo');
+        wbPhoto.innerHTML = photos.length
+          ? photos.map((p) => `<option value="${p.rel}" ${p.rel === curPhoto ? 'selected' : ''}>${p.name}</option>`).join('')
+          : `<option value="${curPhoto}">${curPhoto.split('/').pop()}</option>`;
+
+        const wbAudio = el('wb-audio');
+        wbAudio.innerHTML = `<option value="">Trilha Original do Vídeo</option>` + audios.map((a) =>
+          `<option value="${a.rel}" ${a.rel === curAudio ? 'selected' : ''}>${a.name}</option>`
+        ).join('');
+
+        const wbMotor = el('wb-motor');
+        wbMotor.innerHTML = engines.map((e) =>
+          `<option value="${e.id}" ${e.id === curMotor ? 'selected' : ''}>${e.label}</option>`
+        ).join('');
+      }
+
+      function openCloneForEditing(cloneItem) {
+        if (!cloneItem) return;
+        app.activeCloneRel = cloneItem.rel;
+        app.activeCloneObj = cloneItem;
+        app.selectedPhotoRel = cloneItem.photo || app.selectedPhotoRel;
+        app.selectedAudioRel = cloneItem.audio || app.selectedAudioRel;
+
+        el('wb-active-label').textContent = cloneItem.name;
+        el('wb-lyrics').value = cloneItem.lyrics || 'Que o nosso amor viva | Palavras ao vento';
+        el('wb-wm-text').value = cloneItem.watermark_text || '';
+        el('wb-wm-pos').value = cloneItem.watermark_pos || (cloneItem.watermark_text ? 'bottom-right' : 'off');
+        renderWorkbenchSelectors();
+
+        const vm = el('vid-main');
+        vm.src = cloneItem.url;
+        vm.play().catch(() => {});
+
+        if (cloneItem.source_video_url) {
+          el('vid-ref').src = cloneItem.source_video_url;
+        }
+        if (cloneItem.blueprint && app.data.blueprints.some((b) => b.id === cloneItem.blueprint)) {
+          app.activeBpId = cloneItem.blueprint;
+          el('sel-blueprint').value = cloneItem.blueprint;
+          loadTimelineState();
+        }
+        const castMedia = app.data.media.find((m) => m.rel === cloneItem.photo);
+        if (castMedia && castMedia.url) {
+          el('ref-viewer-img').src = castMedia.url;
+          el('ref-viewer-name').textContent = castMedia.name;
+        }
+        el('status-text').textContent = `EDITANDO: ${cloneItem.name.slice(0, 18)}`;
+        switchTab(el('tab-edit'));
+        renderSourceAndClonedPanels();
+      }
+
+      function renderSourceAndClonedPanels() {
+        const sources = app.data.source_videos || [];
+        const clones = app.data.cloned_videos || [];
+        const t = app.data.telemetry || {};
+
+        el('source-count').textContent = `${sources.length} ${sources.length === 1 ? 'VÍDEO' : 'VÍDEOS'}`;
+        el('worker-pool-lbl').textContent = `${clones.length} PRONTOS · W ${t.workers_active || 0}/${t.workers_max || 2}`;
+
+        // 1. Caixa Superior: Vídeos a Clonar (Thumbnails Grandes 16:9!)
+        const srcGrid = el('source-videos-grid');
+        if (!sources.length) {
+          srcGrid.innerHTML = '<div class="text-[#7f93ad] font-mono text-[11px] py-6 text-center">Arraste vídeos MP4/MOV aqui ou clique em 📁 Abrir Pasta.</div>';
+        } else {
+          srcGrid.innerHTML = sources.map((v) => {
+            const thumb = v.thumb_url
+              ? `<img src="${v.thumb_url}" alt="Miniatura de ${v.name}" class="vid-thumb" />`
+              : `<div class="w-full aspect-video bg-[#070b10] flex items-center justify-center font-mono text-xs text-amber-300">▶ ${v.name}</div>`;
+            const statusPill = v.has_blueprint
+              ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[9px] font-bold">DNA · ${v.shots_count} planos</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[9px]">Pronto p/ clonar</span>`;
+            return `
+              <article class="vid-card">
+                ${thumb}
+                <header class="px-2.5 pt-2 pb-1 flex items-start justify-between gap-2">
+                  <h3 class="text-xs font-bold text-white m-0 truncate">
+                    <button type="button" data-src-url="${v.url}" data-src-rel="${v.rel}" data-src-bp="${v.blueprint_id}" class="card-action preview-src-btn truncate">${v.name}</button>
+                  </h3>
+                  <span class="font-mono text-[10px] text-amber-300 shrink-0">${v.duration || '?'}s</span>
+                </header>
+                <footer class="px-2.5 pb-2 pt-1 flex items-center justify-between gap-2">
+                  ${statusPill}
+                  <button type="button" data-clone-one="${v.rel}" class="px-2.5 py-1 rounded bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-[10px] cursor-pointer">
+                    ⚡ Clonar Este
+                  </button>
+                </footer>
+              </article>
+            `;
+          }).join('');
+
+          srcGrid.querySelectorAll('.preview-src-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
               const v = el('vid-main');
-              v.src = url;
+              v.src = btn.dataset.srcUrl;
               v.play().catch(() => {});
+              el('vid-ref').src = btn.dataset.srcUrl;
+              el('status-text').textContent = `REF: ${btn.textContent.slice(0, 18)}`;
               switchTab(el('tab-edit'));
-            } else if (cat === 'audio' || cat === 'vollare_audio') {
-              app.selectedAudioRel = rel;
-              el('status-text').textContent = `SOM VOLLARE: ${name.slice(0, 16)}`;
-            }
+            });
           });
-        });
+
+          srcGrid.querySelectorAll('[data-clone-one]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const rel = btn.dataset.cloneOne;
+              el('status-text').textContent = 'ENFILEIRANDO CLONE...';
+              await fetch('/api/clone-inbox', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  video_rels: [rel],
+                  motor: el('wb-motor').value || 'papercraft_cdp',
+                  photo: el('wb-photo').value || app.selectedPhotoRel,
+                  lyrics: el('wb-lyrics').value,
+                  watermark_text: el('wb-wm-text').value.trim(),
+                  watermark_pos: el('wb-wm-pos').value
+                })
+              });
+              await pollState();
+            });
+          });
+        }
+
+        // 2. Caixa Inferior: Vídeos Já Clonados (Thumbnails Grandes 16:9 — Clique abre p/ Editar!)
+        const clGrid = el('cloned-videos-grid');
+        if (!clones.length) {
+          clGrid.innerHTML = '<div class="text-[#7f93ad] font-mono text-[11px] py-6 text-center">Nenhum clone salvo ainda — clique em ⚡ Clonar Este acima.</div>';
+        } else {
+          clGrid.innerHTML = clones.map((c, idx) => {
+            const isAct = c.rel === app.activeCloneRel;
+            const thumb = c.thumb_url
+              ? `<img src="${c.thumb_url}" alt="Miniatura do clone ${c.title}" class="vid-thumb" />`
+              : `<div class="w-full aspect-video bg-[#070b10] flex items-center justify-center font-mono text-xs text-cyan-300">▶ ${c.name}</div>`;
+            const wmBadge = c.watermark_text && c.watermark_pos !== 'off'
+              ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 text-[9px]">🏷 ${c.watermark_text.slice(0, 10)}</span>`
+              : '';
+            return `
+              <article class="vid-card ${isAct ? 'is-active' : ''}">
+                ${thumb}
+                <header class="px-2.5 pt-2 pb-1 flex items-start justify-between gap-2">
+                  <h3 class="text-xs font-bold text-white m-0 truncate">
+                    <button type="button" data-cidx="${idx}" class="card-action open-clone-btn truncate">${c.title}</button>
+                  </h3>
+                  <span class="font-mono text-[10px] text-emerald-300 shrink-0">QC ${c.qc_score}</span>
+                </header>
+                <footer class="px-2.5 pb-2 pt-0.5 flex items-center justify-between gap-1.5 font-mono text-[9px] text-[#9fb2ca]">
+                  <span class="truncate">${c.motor} · ${c.duration}s</span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${wmBadge}
+                    <a href="${c.url}" download="${c.name}" class="px-1.5 py-0.5 rounded bg-[#162231] border border-[#2c4059] text-cyan-200 no-underline font-bold" title="Baixar MP4">⬇ MP4</a>
+                  </div>
+                </footer>
+              </article>
+            `;
+          }).join('');
+
+          clGrid.querySelectorAll('.open-clone-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const item = clones[Number(btn.dataset.cidx || 0)];
+              openCloneForEditing(item);
+            });
+          });
+        }
       }
 
       function renderJobsQueue() {
         const box = el('jobs-list');
-        if (!app.data.jobs.length) {
-          box.innerHTML = '<div class="text-[#7f93ad] font-mono text-[11px] py-4 text-center">Fila pronta — dispare um Render 1080p ou Lote em Massa.</div>';
+        const activeJobs = (app.data.jobs || []).filter((j) => j.status === 'running' || j.status === 'queued');
+        if (!activeJobs.length) {
+          box.innerHTML = '';
           return;
         }
-        box.innerHTML = app.data.jobs.map((j) => {
-          const color = j.status === 'done' ? 'text-emerald-300' : (j.status === 'failed' ? 'text-rose-400' : 'text-cyan-300');
-          const openBtn = (j.status === 'done' && j.output_rel && j.output_rel.endsWith('.mp4'))
-            ? `<button type="button" data-mp4="/files/${j.output_rel}" class="job-play-btn px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400 text-cyan-200 text-[9px] font-bold cursor-pointer">▶ Ver no Monitor</button>`
-            : `<span class="font-mono text-[10px] ${color}">${j.status.toUpperCase()} ${j.qc_score ? '· QC ' + j.qc_score : ''}</span>`;
+        box.innerHTML = activeJobs.map((j) => {
           const progAttr = j.status === 'queued' ? '' : `value="${j.progress}"`;
           return `
-            <div class="p-2 rounded bg-[#101824] border border-[#1e2c3f] space-y-1">
-              <div class="flex items-center justify-between gap-1">
-                <span class="font-mono font-bold text-[10px] text-white truncate">#${j.id} ${j.name}</span>
-                ${openBtn}
+            <div class="p-2 rounded bg-[#101824] border border-cyan-500/40 space-y-1">
+              <div class="flex items-center justify-between gap-1 font-mono text-[10px]">
+                <span class="font-bold text-cyan-200 truncate">⚙ ${j.name}</span>
+                <span class="text-amber-300">${j.progress || 0}%</span>
               </div>
               <progress max="100" ${progAttr} aria-label="Progresso de ${j.name}"></progress>
-              <div class="text-[9px] font-mono text-[#7f93ad] truncate">${j.detail || ''}</div>
+              <div class="text-[9px] font-mono text-[#9fb2ca] truncate">${j.detail || ''}</div>
             </div>
           `;
         }).join('');
-
-        box.querySelectorAll('.job-play-btn').forEach((b) => {
-          b.addEventListener('click', () => {
-            const v = el('vid-main');
-            v.src = b.dataset.mp4;
-            v.play().catch(() => {});
-            const bp = activeBlueprint();
-            if (bp && bp.ref_video_url) {
-              el('vid-ref').src = bp.ref_video_url;
-            }
-            switchTab(el('tab-edit'));
-          });
-        });
       }
 
       // =====================================================================
@@ -1533,17 +1760,38 @@
           if (!res.ok) return;
           app.data = await res.json();
           renderHeaderAndSelectors();
-          renderMediaPool();
+          renderSourceAndClonedPanels();
           renderJobsQueue();
+
+          // Se algum job que estava rodando acabou de ficar pronto, recarrega o clone automaticamente!
+          const curRunning = new Set((app.data.jobs || []).filter((j) => j.status === 'running' || j.status === 'queued').map((j) => j.id));
+          let finishedOutputRel = '';
+          app.knownRunningJobs.forEach((oldId) => {
+            if (!curRunning.has(oldId)) {
+              const doneJob = (app.data.jobs || []).find((j) => j.id === oldId && j.status === 'done');
+              if (doneJob && doneJob.output_rel) finishedOutputRel = doneJob.output_rel;
+            }
+          });
+          app.knownRunningJobs = curRunning;
+
+          if (finishedOutputRel) {
+            const updatedClone = (app.data.cloned_videos || []).find((c) => c.rel === finishedOutputRel);
+            if (updatedClone) openCloneForEditing(updatedClone);
+          }
+
           if (firstLoad) {
             firstLoad = false;
+            renderWorkbenchSelectors();
             await loadTimelineState();
             renderBatchTable();
-            const latestRender = app.data.media.find((m) => m.category === 'render');
+            const firstClone = (app.data.cloned_videos || [])[0];
             const bp = activeBlueprint();
-            if (latestRender) el('vid-main').src = latestRender.url;
-            else if (bp && bp.ref_video_url) el('vid-main').src = bp.ref_video_url;
-            if (bp && bp.ref_video_url) el('vid-ref').src = bp.ref_video_url;
+            if (firstClone) {
+              openCloneForEditing(firstClone);
+            } else {
+              if (bp && bp.ref_video_url) el('vid-main').src = bp.ref_video_url;
+              if (bp && bp.ref_video_url) el('vid-ref').src = bp.ref_video_url;
+            }
           }
         } catch {
           // Modo standalone offline: mantém dados pré-carregados
@@ -1572,24 +1820,100 @@
         }
       }
 
-      el('inp-upload-photo').addEventListener('change', (e) => {
-        if (e.target.files[0]) uploadFile(e.target.files[0], 'photo');
+      async function uploadMultipleVideos(fileList) {
+        const videoExts = /\.(mp4|mov|mkv|webm|avi|m4v)$/i;
+        const files = Array.from(fileList || []).filter((f) => f.type.startsWith('video') || videoExts.test(f.name));
+        if (!files.length) return;
+        for (let i = 0; i < files.length; i++) {
+          el('status-text').textContent = `IMPORTANDO ${i + 1}/${files.length}: ${files[i].name.slice(0, 14)}...`;
+          await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'X-Filename': encodeURIComponent(files[i].name), 'X-Category': 'video' },
+            body: files[i]
+          });
+        }
+        el('status-text').textContent = `${files.length} VÍDEO(S) PRONTOS P/ CLONAR ✓`;
+        await pollState();
+      }
+
+      el('inp-add-videos').addEventListener('change', (e) => uploadMultipleVideos(e.target.files));
+      el('inp-add-folder').addEventListener('change', (e) => uploadMultipleVideos(e.target.files));
+
+      const dropzone = el('inbox-dropzone');
+      ['dragenter', 'dragover'].forEach((evName) => {
+        dropzone.addEventListener(evName, (ev) => {
+          ev.preventDefault();
+          dropzone.classList.add('drag-over');
+        });
       });
-      el('inp-upload-media').addEventListener('change', (e) => {
-        const f = e.target.files[0];
-        if (!f) return;
-        uploadFile(f, f.type.startsWith('audio') ? 'audio' : 'video');
+      ['dragleave', 'drop'].forEach((evName) => {
+        dropzone.addEventListener(evName, (ev) => {
+          ev.preventDefault();
+          dropzone.classList.remove('drag-over');
+        });
+      });
+      dropzone.addEventListener('drop', (ev) => {
+        if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length) {
+          uploadMultipleVideos(ev.dataTransfer.files);
+        }
       });
 
-      document.querySelectorAll('.mfilter-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          app.mediaFilter = btn.dataset.mfilter;
-          document.querySelectorAll('.mfilter-btn').forEach((b) => {
-            const on = b === btn;
-            b.className = `mfilter-btn px-2 py-0.5 rounded font-bold text-[10px] cursor-pointer ${on ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40' : 'bg-[#111923] text-[#7f93ad] border border-[#1d2939]'}`;
-          });
-          renderMediaPool();
+      el('btn-clone-all-inbox').addEventListener('click', async () => {
+        el('status-text').textContent = 'DISPARANDO CLONAGEM EM LOTE...';
+        await fetch('/api/clone-inbox', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            motor: el('wb-motor').value || 'papercraft_cdp',
+            photo: el('wb-photo').value || app.selectedPhotoRel,
+            lyrics: el('wb-lyrics').value,
+            watermark_text: el('wb-wm-text').value.trim(),
+            watermark_pos: el('wb-wm-pos').value
+          })
         });
+        await pollState();
+      });
+
+      el('btn-wb-rebuild').addEventListener('click', async () => {
+        const cloneRel = app.activeCloneRel || ((app.data.cloned_videos || [])[0] && app.data.cloned_videos[0].rel) || '';
+        if (!cloneRel) {
+          el('status-text').textContent = 'CLONE UM VÍDEO PRIMEIRO';
+          return;
+        }
+        const cur = app.activeCloneObj || {};
+        el('status-text').textContent = 'REFAZENDO CLONE C/ LIP-SYNC & MÚSICA...';
+        await fetch('/api/rebuild-clone', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            clone_rel: cloneRel,
+            title: cur.title || 'Clone Atualizado',
+            source_video_rel: cur.source_video_rel || '',
+            blueprint: app.activeBpId,
+            motor: el('wb-motor').value || 'papercraft_cdp',
+            photo: el('wb-photo').value || app.selectedPhotoRel,
+            audio: el('wb-audio').value || '',
+            lyrics: el('wb-lyrics').value || 'Palavras ao vento | Clonagem 1080p',
+            instrument: cur.instrument || 'acoustic',
+            watermark_text: el('wb-wm-text').value.trim(),
+            watermark_pos: el('wb-wm-pos').value,
+            duration: cur.duration || 6
+          })
+        });
+        await pollState();
+      });
+
+      el('inp-upload-photo').addEventListener('change', async (e) => {
+        if (e.target.files[0]) {
+          await uploadFile(e.target.files[0], 'photo');
+          renderWorkbenchSelectors();
+        }
+      });
+      el('inp-upload-media').addEventListener('change', async (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        await uploadFile(f, f.type.startsWith('audio') ? 'audio' : 'video');
+        renderWorkbenchSelectors();
       });
 
       el('sel-blueprint').addEventListener('change', async (e) => {

@@ -40,6 +40,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 WS_ROOT = Path(__file__).resolve().parent
 SCRIPTS_DIR = WS_ROOT / "scripts"
@@ -411,8 +412,10 @@ def discover_media_pool() -> list[dict]:
             }
         )
 
-    # 6. Vídeos renderizados em remakes/
+    # 6. Vídeos renderizados em remakes/ (ignora pastas internas _thumbs e _smoke)
     for p in sorted((WS_ROOT / "remakes").rglob("*.mp4")):
+        if any(part.startswith("_") for part in p.relative_to(WS_ROOT).parts):
+            continue
         items.append(
             {
                 "name": p.name,
@@ -425,6 +428,271 @@ def discover_media_pool() -> list[dict]:
             }
         )
     return items
+
+
+def ensure_video_thumb(vid_path: Path) -> tuple[str, dict]:
+    """Gera e cacheia miniatura JPG nítida (360px) + duração/resolução para qualquer vídeo."""
+    thumbs_dir = WS_ROOT / "remakes" / "_thumbs"
+    thumbs_dir.mkdir(parents=True, exist_ok=True)
+    stat = vid_path.stat()
+    key = hashlib.sha1(f"{vid_path.resolve()}:{int(stat.st_mtime)}:{stat.st_size}".encode("utf-8")).hexdigest()[:14]
+    jpg_path = thumbs_dir / f"{key}.jpg"
+    meta_path = thumbs_dir / f"{key}.json"
+
+    meta = {"duration": 0.0, "width": 0, "height": 0}
+    if meta_path.is_file() and jpg_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            rel_jpg = jpg_path.relative_to(WS_ROOT).as_posix()
+            return f"/files/{rel_jpg}", meta
+        except Exception:
+            pass
+
+    try:
+        pr = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "format=duration:stream=width,height",
+                "-of",
+                "json",
+                str(vid_path),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        info = json.loads(pr.stdout or "{}")
+        dur = float((info.get("format") or {}).get("duration") or 0.0)
+        st0 = ((info.get("streams") or [{}])[0]) if info.get("streams") else {}
+        meta = {"duration": round(dur, 1), "width": int(st0.get("width") or 0), "height": int(st0.get("height") or 0)}
+    except Exception:
+        pass
+
+    seek_t = min(1.0, max(0.0, meta["duration"] * 0.2)) if meta["duration"] > 0.3 else 0.0
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-ss",
+            f"{seek_t:.2f}",
+            "-i",
+            str(vid_path),
+            "-vf",
+            "scale=360:-2",
+            "-frames:v",
+            "1",
+            "-q:v",
+            "4",
+            str(jpg_path),
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+    rel_jpg = jpg_path.relative_to(WS_ROOT).as_posix() if jpg_path.is_file() else ""
+    return (f"/files/{rel_jpg}" if rel_jpg else ""), meta
+
+
+def discover_source_videos(blueprints: list[dict] | None = None) -> list[dict]:
+    """Lista todos os vídeos de entrada em `inbox/` prontos para clonar, com thumbnail real grande."""
+    bps = blueprints if blueprints is not None else discover_blueprints()
+    bp_by_video: dict[str, dict] = {}
+    for b in bps:
+        if b.get("ref_video_url"):
+            bp_by_video[Path(b["ref_video_url"]).name] = b
+        bp_by_video[b["id"]] = b
+
+    inbox_dir = WS_ROOT / "inbox"
+    inbox_dir.mkdir(parents=True, exist_ok=True)
+    out: list[dict] = []
+    for p in sorted(inbox_dir.iterdir(), key=lambda x: x.stat().st_mtime if x.is_file() else 0, reverse=True):
+        if not p.is_file() or p.name.startswith(".") or p.suffix.lower() not in (".mp4", ".mov", ".mkv", ".webm"):
+            continue
+        thumb_url, vmeta = ensure_video_thumb(p)
+        slug_guess = re.sub(r"[^a-zA-Z0-9_-]", "_", p.stem.lower())[:28]
+        matched_bp = bp_by_video.get(p.name) or next((b for b in bps if b["id"] in p.stem.lower()), None)
+        rel = p.relative_to(WS_ROOT).as_posix()
+        out.append(
+            {
+                "name": p.name,
+                "rel": rel,
+                "url": f"/files/{rel}?v={int(p.stat().st_mtime)}",
+                "thumb_url": thumb_url or (matched_bp["storyboard_url"] if matched_bp else ""),
+                "duration": vmeta["duration"] or (matched_bp["duration"] if matched_bp else 0.0),
+                "width": vmeta["width"],
+                "height": vmeta["height"],
+                "has_blueprint": matched_bp is not None,
+                "blueprint_id": matched_bp["id"] if matched_bp else slug_guess,
+                "shots_count": matched_bp["shots_count"] if matched_bp else 0,
+                "bpm": matched_bp["bpm"] if matched_bp else 0.0,
+            }
+        )
+    return out
+
+
+def discover_cloned_videos(blueprints: list[dict] | None = None) -> list[dict]:
+    """Lista todos os vídeos já clonados em `remakes/` com miniatura real e ficha `.clone.json` para reedição."""
+    bps = blueprints if blueprints is not None else discover_blueprints()
+    default_bp = bps[0]["id"] if bps else "abandadepapel"
+    default_ref_rel = ""
+    if bps and bps[0].get("ref_video_url"):
+        default_ref_rel = bps[0]["ref_video_url"].replace("/files/", "")
+
+    remakes_dir = WS_ROOT / "remakes"
+    remakes_dir.mkdir(parents=True, exist_ok=True)
+    mp4s = [
+        p
+        for p in remakes_dir.rglob("*.mp4")
+        if not any(part.startswith("_") for part in p.relative_to(WS_ROOT).parts) and not p.stem.endswith("_master")
+    ]
+    mp4s.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+
+    clones: list[dict] = []
+    for p in mp4s:
+        rel = p.relative_to(WS_ROOT).as_posix()
+        mtime = int(p.stat().st_mtime)
+        thumb_url, vmeta = ensure_video_thumb(p)
+        sidecar = p.with_suffix(".clone.json")
+        cfg: dict = {}
+        if sidecar.is_file():
+            try:
+                cfg = json.loads(sidecar.read_text(encoding="utf-8"))
+            except Exception:
+                cfg = {}
+
+        bp_id = cfg.get("blueprint") or default_bp
+        src_rel = cfg.get("source_video_rel") or default_ref_rel
+        clones.append(
+            {
+                "id": cfg.get("id") or p.stem,
+                "name": p.name,
+                "title": cfg.get("title") or p.stem.replace("_", " ").title(),
+                "rel": rel,
+                "url": f"/files/{rel}?v={mtime}",
+                "thumb_url": f"{thumb_url}?v={mtime}" if thumb_url else "",
+                "source_video_rel": src_rel,
+                "source_video_url": f"/files/{src_rel}" if src_rel and (WS_ROOT / src_rel).is_file() else "",
+                "blueprint": bp_id,
+                "motor": cfg.get("motor") or "papercraft_cdp",
+                "photo": cfg.get("photo") or "out/abandadepapel/shots/shot_002.jpg",
+                "audio": cfg.get("audio") or src_rel,
+                "lyrics": cfg.get("lyrics") or "Que o nosso amor viva | Minha dádiva | Palavras ao vento",
+                "instrument": cfg.get("instrument") or "acoustic",
+                "watermark_text": cfg.get("watermark_text") or "",
+                "watermark_pos": cfg.get("watermark_pos") or "off",
+                "duration": vmeta["duration"] or float(cfg.get("duration") or 8.0),
+                "width": vmeta["width"] or 1080,
+                "height": vmeta["height"] or 1920,
+                "qc_score": int(cfg.get("qc_score") or 96),
+                "qc_detail": cfg.get("qc_detail") or f"{vmeta['width'] or 1080}x{vmeta['height'] or 1920} · {vmeta['duration']}s",
+                "size_mb": round(p.stat().st_size / (1024 * 1024), 2),
+                "updated_at": mtime,
+            }
+        )
+    return clones
+
+
+def apply_watermark_overlay(mp4_path: Path, text: str, pos: str = "bottom-right") -> None:
+    """Grava marca d'água nítida via PNG RGBA transparente + FFmpeg overlay (independe de libfreetype)."""
+    clean_txt = (text or "").strip()
+    if not clean_txt or pos == "off" or not mp4_path.is_file():
+        return
+    pr = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", str(mp4_path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    streams = (json.loads(pr.stdout or "{}").get("streams")) or [{}]
+    vw = int(streams[0].get("width") or 1080)
+    vh = int(streams[0].get("height") or 1920)
+
+    ov = Image.new("RGBA", (vw, vh), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(ov)
+    fsize = max(24, int(vw * 0.034))
+    font = ImageFont.load_default()
+    for fc in (
+        FONTES_LIB / "Rubik-Bold.ttf",
+        FONTES_LIB / "ArchivoBlack-Regular.ttf",
+        Path(r"C:\Windows\Fonts\arialbd.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+    ):
+        if fc.is_file():
+            try:
+                font = ImageFont.truetype(str(fc), size=fsize)
+                break
+            except Exception:
+                continue
+
+    bbox = dr.textbbox((0, 0), clean_txt, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    pad_x, pad_y = 20, 12
+    margin = int(vw * 0.045)
+
+    if pos == "top-right":
+        bx0, by0 = vw - tw - pad_x * 2 - margin, margin
+    elif pos == "top-left":
+        bx0, by0 = margin, margin
+    elif pos == "bottom-left":
+        bx0, by0 = margin, vh - th - pad_y * 2 - int(vh * 0.06)
+    elif pos == "center":
+        bx0, by0 = (vw - tw - pad_x * 2) // 2, (vh - th - pad_y * 2) // 2
+    else:  # bottom-right
+        bx0, by0 = vw - tw - pad_x * 2 - margin, vh - th - pad_y * 2 - int(vh * 0.06)
+
+    bg_alpha = 95 if pos == "center" else 155
+    txt_alpha = 165 if pos == "center" else 235
+    dr.rounded_rectangle((bx0, by0, bx0 + tw + pad_x * 2, by0 + th + pad_y * 2), radius=12, fill=(8, 12, 18, bg_alpha))
+    dr.text((bx0 + pad_x, by0 + pad_y - 2), clean_txt, fill=(255, 255, 255, txt_alpha), font=font)
+
+    ov_png = mp4_path.with_name(f"_{mp4_path.stem}_wm.png")
+    wm_mp4 = mp4_path.with_name(f"_{mp4_path.stem}_wm_out.mp4")
+    ov.save(ov_png)
+    try:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                str(mp4_path),
+                "-i",
+                str(ov_png),
+                "-filter_complex",
+                "[0:v][1:v]overlay=0:0[v]",
+                "-map",
+                "[v]",
+                "-map",
+                "0:a?",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "18",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "copy",
+                str(wm_mp4),
+            ],
+            check=True,
+        )
+        if wm_mp4.is_file() and wm_mp4.stat().st_size > 1000:
+            wm_mp4.replace(mp4_path)
+    finally:
+        if ov_png.exists():
+            ov_png.unlink()
+        if wm_mp4.exists():
+            wm_mp4.unlink()
 
 
 def run_qc_probe(mp4_path: Path, expected_dur: float) -> tuple[int, str]:
@@ -805,33 +1073,90 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
     ACTIVE_WORKERS += 1
     try:
         motor_name = spec.get("motor") or "papercraft_cdp"
-        update_job(job_id, status="running", progress=15, detail=f"[{motor_name}] Preparando Identity Lock (YuNet + GrabCut)...")
+        src_video_rel = spec.get("source_video_rel") or ""
+        bp_id = spec.get("blueprint") or ""
+
+        # Se veio direto da caixa "Vídeos a Clonar" sem Blueprint pronto, extrai o plano automaticamente!
+        if src_video_rel and not bp_id:
+            bp_id = re.sub(r"[^a-zA-Z0-9_-]", "_", Path(src_video_rel).stem.lower())[:28]
+        bp_id = bp_id or "abandadepapel"
+        bp_path = WS_ROOT / "out" / bp_id / "breakdown.json"
+
+        if not bp_path.exists() and src_video_rel and (WS_ROOT / src_video_rel).is_file():
+            rea_exe = WS_ROOT / ".venv" / "Scripts" / "rea-video.exe"
+            if rea_exe.is_file():
+                update_job(job_id, status="running", progress=10, detail=f"Extraindo plano de cortes de {Path(src_video_rel).name}...")
+                subprocess.run(
+                    [
+                        str(rea_exe),
+                        "decompose",
+                        str((WS_ROOT / src_video_rel).resolve()),
+                        "-o",
+                        str(WS_ROOT / "out" / bp_id),
+                        "--lang",
+                        "en",
+                        "--no-ocr",
+                        "--no-stems",
+                        "--no-asr",
+                        "--no-speakers",
+                    ],
+                    check=False,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+
+        breakdown_path = bp_path if bp_path.exists() else None
+
+        update_job(job_id, status="running", progress=22, detail=f"[{motor_name}] Sincronizando Lip-Sync + Elenco...")
         photo_rel = spec.get("photo") or "out/abandadepapel/shots/shot_002.jpg"
         photo_path = resolve_media_rel(photo_rel)
         if photo_path is None:
-            fallback = WS_ROOT / "out" / "abandadepapel" / "shots" / "shot_002.jpg"
+            fallback = WS_ROOT / "out" / bp_id / "shots" / "shot_002.jpg"
+            if not fallback.exists():
+                fallback = WS_ROOT / "out" / "abandadepapel" / "shots" / "shot_002.jpg"
+            if not fallback.exists() and src_video_rel and (WS_ROOT / src_video_rel).is_file():
+                auto_shot = WS_ROOT / "assets" / f"{bp_id}_auto_ref.jpg"
+                auto_shot.parent.mkdir(parents=True, exist_ok=True)
+                subprocess.run(
+                    ["ffmpeg", "-y", "-v", "error", "-ss", "0.8", "-i", str(WS_ROOT / src_video_rel), "-frames:v", "1", str(auto_shot)],
+                    check=False,
+                )
+                fallback = auto_shot
             if not fallback.exists():
                 raise FileNotFoundError(f"Foto/elenco não encontrado: {photo_rel}")
             photo_path = fallback
 
-        audio_rel = spec.get("audio") or ""
+        audio_rel = spec.get("audio") or src_video_rel or ""
         audio_path = resolve_media_rel(audio_rel) if audio_rel else None
 
-        bp_id = spec.get("blueprint") or "abandadepapel"
-        bp_path = WS_ROOT / "out" / bp_id / "breakdown.json"
-        breakdown_path = bp_path if bp_path.exists() else None
-
         vid_id = re.sub(r"[^a-zA-Z0-9_-]", "_", spec.get("id") or f"clone_{job_id:03d}")
-        batch_folder = re.sub(r"[^a-zA-Z0-9_-]", "_", spec.get("batch_name") or "clonelab_renders")
-        out_mp4 = WS_ROOT / "remakes" / batch_folder / f"{vid_id}.mp4"
+        target_rel = spec.get("target_output_rel") or ""
+        if target_rel:
+            cand_out = (WS_ROOT / target_rel).resolve()
+            if cand_out.is_relative_to((WS_ROOT / "remakes").resolve()):
+                out_mp4 = cand_out
+            else:
+                out_mp4 = WS_ROOT / "remakes" / "clonelab_renders" / f"{vid_id}.mp4"
+        else:
+            batch_folder = re.sub(r"[^a-zA-Z0-9_-]", "_", spec.get("batch_name") or "clonelab_renders")
+            out_mp4 = WS_ROOT / "remakes" / batch_folder / f"{vid_id}.mp4"
 
-        title = spec.get("title") or "Clone Video Lab"
+        title = spec.get("title") or vid_id.replace("_", " ").title()
         raw_lyrics = spec.get("lyrics") or "Palavras ao vento | Clonagem 1080p"
         lyrics_list = [x.strip() for x in raw_lyrics.split("|") if x.strip()] if isinstance(raw_lyrics, str) else list(raw_lyrics)
+        lyrics_joined = " | ".join(lyrics_list)
         duration = float(spec.get("duration") or 8.0)
         instrument = spec.get("instrument") or "acoustic"
+        wm_text = str(spec.get("watermark_text") or "").strip()
+        wm_pos = str(spec.get("watermark_pos") or "off").strip()
 
-        update_job(job_id, progress=42, detail=f"[{motor_name}] Renderizando 1080x1920 + Lip-Sync PT-BR...")
+        if bp_path.exists():
+            try:
+                build_vollare_edl_from_blueprint(bp_id, title, lyrics_joined)
+            except Exception:
+                pass
+
+        update_job(job_id, progress=48, detail=f"[{motor_name}] Renderizando 1080x1920 c/ Lip-Sync na música...")
         if motor_name == "clone_impacto":
             render_clone_impacto(
                 photo_path=photo_path,
@@ -865,9 +1190,12 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 engine="auto",
             )
 
-        # Normalização Broadcast oficial Vollare (-14 LUFS, True-Peak <= -1.5 dBTP) mantendo vídeo intacto (-c:v copy)!
-        update_job(job_id, progress=85, detail="Masterizando -14 LUFS (TP -1.5 dBTP) & rodando Vollare QA...")
-        norm_mp4 = out_mp4.with_name(f"{vid_id}_master.mp4")
+        if wm_text and wm_pos != "off":
+            update_job(job_id, progress=76, detail=f"Aplicando marca d'água '{wm_text}' ({wm_pos})...")
+            apply_watermark_overlay(out_mp4, wm_text, wm_pos)
+
+        update_job(job_id, progress=88, detail="Masterizando -14 LUFS (TP -1.5 dBTP) & rodando Vollare QA...")
+        norm_mp4 = out_mp4.with_name(f"{out_mp4.stem}_master.mp4")
         subprocess.run(
             [
                 "ffmpeg",
@@ -891,7 +1219,28 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
             norm_mp4.replace(out_mp4)
 
         qc_score, qc_msg = run_qc_probe(out_mp4, duration)
+        ensure_video_thumb(out_mp4)
         rel_out = out_mp4.relative_to(WS_ROOT).as_posix()
+
+        clone_manifest = {
+            "id": out_mp4.stem,
+            "title": title,
+            "source_video_rel": src_video_rel,
+            "blueprint": bp_id,
+            "motor": motor_name,
+            "photo": photo_rel,
+            "audio": audio_rel,
+            "lyrics": lyrics_joined,
+            "instrument": instrument,
+            "watermark_text": wm_text,
+            "watermark_pos": wm_pos,
+            "duration": duration,
+            "qc_score": qc_score,
+            "qc_detail": qc_msg,
+            "updated_at": int(time.time()),
+        }
+        out_mp4.with_suffix(".clone.json").write_text(json.dumps(clone_manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
         update_job(job_id, status="done", progress=100, output_rel=rel_out, qc_score=qc_score, detail=qc_msg)
     except Exception as exc:
         update_job(job_id, status="failed", detail=str(exc)[:180])
@@ -996,11 +1345,14 @@ class CloneLabHandler(BaseHTTPRequestHandler):
             self._serve_file(WS_ROOT / "app" / "index.html")
             return
         if parsed.path == "/api/state":
+            bps = discover_blueprints()
             self._send_json(
                 {
                     "telemetry": get_system_telemetry(),
                     "engines": discover_vollare_engines(),
-                    "blueprints": discover_blueprints(),
+                    "blueprints": bps,
+                    "source_videos": discover_source_videos(bps),
+                    "cloned_videos": discover_cloned_videos(bps),
                     "media": discover_media_pool(),
                     "jobs": list_jobs(30),
                 }
@@ -1168,6 +1520,67 @@ class CloneLabHandler(BaseHTTPRequestHandler):
             jid = create_job(f"CLONE · {slug}", "DECOMPOSE", "Aguardando worker rea-video...")
             EXECUTOR.submit(_worker_clone_decompose, jid, video_rel, slug)
             self._send_json({"ok": True, "job_id": jid, "slug": slug})
+            return
+
+        if parsed.path == "/api/clone-inbox":
+            req_rels = payload.get("video_rels") or []
+            src_all = discover_source_videos()
+            targets = [v for v in src_all if (not req_rels or v["rel"] in req_rels)]
+            if not targets:
+                self._send_json({"ok": False, "error": "Nenhum vídeo encontrado em Vídeos a Clonar (inbox/)."}, 400)
+                return
+            motor = payload.get("motor") or "papercraft_cdp"
+            photo = payload.get("photo") or "out/abandadepapel/shots/shot_002.jpg"
+            wm_text = payload.get("watermark_text") or ""
+            wm_pos = payload.get("watermark_pos") or "off"
+            lyrics = payload.get("lyrics") or "Que o nosso amor viva | Minha dádiva | Palavras ao vento"
+            queued_ids = []
+            for v in targets:
+                stem_clean = re.sub(r"[^a-zA-Z0-9_-]", "_", Path(v["name"]).stem)[:26]
+                dur_clone = min(15.0, max(5.0, float(v.get("duration") or 8.0)))
+                spec = {
+                    "id": f"clone_{stem_clean}_{int(time.time()) % 1000}",
+                    "batch_name": "clones_prontos",
+                    "title": f"Clone · {Path(v['name']).stem[:22]}",
+                    "source_video_rel": v["rel"],
+                    "blueprint": v["blueprint_id"] if v.get("has_blueprint") else "",
+                    "motor": motor,
+                    "photo": photo,
+                    "audio": payload.get("audio") or v["rel"],
+                    "lyrics": lyrics,
+                    "watermark_text": wm_text,
+                    "watermark_pos": wm_pos,
+                    "duration": dur_clone,
+                }
+                jid = create_job(f"CLONAR · {v['name'][:20]}", "CLONE_1080P", "Na fila automática de clonagem...")
+                queued_ids.append(jid)
+                EXECUTOR.submit(_worker_render_item, jid, spec)
+            self._send_json({"ok": True, "queued": len(queued_ids), "job_ids": queued_ids})
+            return
+
+        if parsed.path == "/api/rebuild-clone":
+            clone_rel = payload.get("clone_rel") or ""
+            if not clone_rel or not (WS_ROOT / clone_rel).is_file():
+                self._send_json({"ok": False, "error": "Vídeo clonado não encontrado para reconstrução."}, 400)
+                return
+            spec = {
+                "id": Path(clone_rel).stem,
+                "target_output_rel": clone_rel,
+                "title": payload.get("title") or Path(clone_rel).stem,
+                "source_video_rel": payload.get("source_video_rel") or "",
+                "blueprint": payload.get("blueprint") or "abandadepapel",
+                "motor": payload.get("motor") or "papercraft_cdp",
+                "photo": payload.get("photo") or "out/abandadepapel/shots/shot_002.jpg",
+                "audio": payload.get("audio") or "",
+                "lyrics": payload.get("lyrics") or "Palavras ao vento | Clonagem 1080p",
+                "instrument": payload.get("instrument") or "acoustic",
+                "watermark_text": payload.get("watermark_text") or "",
+                "watermark_pos": payload.get("watermark_pos") or "off",
+                "duration": float(payload.get("duration") or 8.0),
+            }
+            jid = create_job(f"REFAZER · {Path(clone_rel).name[:20]}", "REBUILD_SYNC", "Recalculando Lip-Sync + Música + Marca d'água...")
+            EXECUTOR.submit(_worker_render_item, jid, spec)
+            self._send_json({"ok": True, "job_id": jid, "clone_rel": clone_rel})
             return
 
         if parsed.path == "/api/batch-run":
