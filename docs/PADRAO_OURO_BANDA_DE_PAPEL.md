@@ -65,3 +65,19 @@ Após a aprovação do Frame Mestre, `scripts/animate_approved_papercraft.py` an
   - **Atuação *Papermorph*:** Visemas fonéticos estilo Rhubarb (`mouths.py` + linguinha rosa em `C`/`D`), olhar dos músicos seguindo quem canta solo (`eye-look`), pinos de latão `tack` na placa superior, `jit(f, k)` determinístico e flicker analógico de lâmpada.
 - **Amostra Vertical `9:16` MP4 com Áudio (40s):** [`docs/gallery/10_beatles_9x16_marionete_amostra_40s.mp4`](gallery/10_beatles_9x16_marionete_amostra_40s.mp4)
 - **Amostra Horizontal `16:9` MP4 com Áudio (40s):** [`docs/gallery/06_beatles_dont_let_me_down_amostra_40s.mp4`](gallery/06_beatles_dont_let_me_down_amostra_40s.mp4)
+
+---
+
+## 3. Showcase #2 Registrado — *ANGRA: Wuthering Heights (Live 1993)* (`9:16` + Câmera Aprendida do Vídeo)
+
+![Quadro 4 Estados Angra 9:16](gallery/12_quadro_angra_9x16_4_estados.jpg)
+
+| Frame Mestre `9:16` Aprovado (4 Integrantes) | Animação `9:16` Estilo Marionete (`12 fps`) |
+| :---: | :---: |
+| <img src="gallery/11_frame_mestre_vertical_9x16_angra.jpg" width="320" /> | <img src="gallery/13_angra_9x16_marionete_preview.gif" width="320" /> |
+
+- **Motor Dedicado (`scripts/animate_angra_9x16.py`):**
+  - **DNA de Câmera Aprendido do Vídeo de 1993 (`40` cortes + câmera flutuante):** Deslize contínuo na introdução de piano (`00:00–00:35`) + cortes dinâmicos de estúdio entre plano geral, *push-in* no Andre Matos nos agudos (*"Heathcliff, it's me, I'm Cathy!"*), planos médios de Mariutti/Rafael e *spotlight* `1.50x` no **Solo de Guitarra do Kiko Loureiro (`03:16–03:41`)**;
+  - **Oclusão Z-Order + Cabo de Microfone Vivo:** Os antebraços de palhetada emergem por trás do ombro/braço à frente sem costuras, e o cabo do microfone do Andre é redesenhado em curva de Bézier contínua com sombra projetada a 12 fps;
+  - **Placa Superior Fixa:** Capa oficial de *Angels Cry* + **`Wuthering Heights · ANGRA`** pendurada com 2 pinos de latão `tack` sempre visível no topo.
+- **Amostra Vertical `9:16` MP4 com Áudio (40s):** [`docs/gallery/14_angra_9x16_marionete_amostra_40s.mp4`](gallery/14_angra_9x16_marionete_amostra_40s.mp4)

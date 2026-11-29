@@ -10,16 +10,20 @@
 <div align="center">
   <table>
     <tr>
-      <td align="center" width="38%">
-        <img src="docs/gallery/09_beatles_9x16_marionete_preview.gif" alt="Beatles 9:16 Vertical Estilo Marionete FK (Mão tocando + Pé batendo)" width="280" />
-        <br/><sub><strong>9:16 Vertical Nativo · Rig Marionete FK</strong><br/><a href="docs/gallery/10_beatles_9x16_marionete_amostra_40s.mp4">▶ Amostra 9:16 MP4 c/ Áudio (40s)</a></sub>
+      <td align="center" width="50%">
+        <img src="docs/gallery/09_beatles_9x16_marionete_preview.gif" alt="Beatles 9:16 Vertical Estilo Marionete FK" width="250" />
+        <br/><sub><strong>Showcase #1 — The Beatles (<em>Don't Let Me Down</em>)</strong><br/><a href="docs/gallery/10_beatles_9x16_marionete_amostra_40s.mp4">▶ Amostra 9:16 MP4 c/ Áudio (40s)</a></sub>
       </td>
-      <td align="center" width="62%">
-        <img src="docs/gallery/08_quadro_marionete_9x16_4_estados.jpg" alt="Quadro dos 4 Estados 9:16 Marionete (Pé Levantado, Bumbo, Solo John e Harmonia)" width="100%" />
-        <br/><sub><strong>Cinemática de Pinos Rígidos (FK 2D + técnicas <em>Papermorph</em>):</strong> Mão varrendo cordas paradas no pino do cotovelo · Bota batendo no pino do calcanhar · Olhar seguindo quem canta solo</sub>
+      <td align="center" width="50%">
+        <img src="docs/gallery/13_angra_9x16_marionete_preview.gif" alt="ANGRA 9:16 Vertical Estilo Marionete FK (Wuthering Heights 1993)" width="250" />
+        <br/><sub><strong>Showcase #2 — ANGRA (<em>Wuthering Heights · Live 1993</em>)</strong><br/><a href="docs/gallery/14_angra_9x16_marionete_amostra_40s.mp4">▶ Amostra 9:16 MP4 c/ Áudio (40s)</a></sub>
       </td>
     </tr>
   </table>
+  <p>
+    <img src="docs/gallery/12_quadro_angra_9x16_4_estados.jpg" alt="Quadro dos 4 Estados 9:16 Marionete — ANGRA Wuthering Heights (Intro Glide, Refrão Agudo, Banda Rock e Solo Kiko Loureiro)" width="100%" />
+    <br/><sub><strong>Cinemática de Pinos Rígidos (FK 2D + <em>Papermorph</em> + Câmera Aprendida do Vídeo):</strong> Mão varrendo cordas retas no pino do cotovelo · Botas/tênis batendo no pino do calcanhar · Cabo do microfone em curva dinâmica · Placa superior fixa + olhar seguindo quem canta ou sola</sub>
+  </p>
 </div>
 
 ---
@@ -108,7 +112,9 @@ CLONE-VIDEO-LAB/
 │   ├── estudio_papercraft_pro.html       # Palco interativo 2.5D Stop-Motion Canson (6 planos Z + WebAudio FFT)
 │   └── lote_exemplo.yaml                 # Exemplo de manifesto YAML para renderização em lote
 ├── scripts/
-│   ├── animate_approved_papercraft.py    # Motor Etapa 2: anima Frame Mestre aprovado em 12fps + Lip-Sync + FFT
+│   ├── animate_marionette_9x16.py        # Motor 9:16 Marionete FK + Papermorph (Showcase #1: The Beatles)
+│   ├── animate_angra_9x16.py             # Motor 9:16 Marionete FK + Papermorph + Câmera 1993 (Showcase #2: ANGRA)
+│   ├── animate_approved_papercraft.py    # Motor Etapa 2 (16:9): anima Frame Mestre aprovado em 12fps + Lip-Sync + FFT
 │   ├── photo_to_papercraft.py            # Extrator de DNA visual (pele, cabelo, barba, roupa) p/ bonecos de papel
 │   ├── render_papercraft_mp4.py          # Renderizador Full HD via Chrome Headless CDP + FFmpeg
 │   ├── batch_papercraft.py               # Executor paralelo de lotes YAML/JSON

@@ -68,6 +68,7 @@ if VOLLARE_ROOT.is_dir():
         pass
 
 from animate_approved_papercraft import render_animated_music_video  # noqa: E402
+from animate_angra_9x16 import render_angra_video_9x16  # noqa: E402
 from animate_marionette_9x16 import render_marionette_video_9x16  # noqa: E402
 from photo_to_papercraft import photo_to_papercraft  # noqa: E402
 from render_papercraft_mp4 import find_headless_browser, render_video  # noqa: E402
@@ -107,6 +108,8 @@ class MEMORYSTATUSEX(ctypes.Structure):
 
 def discover_vollare_engines() -> list[dict]:
     engines = [
+        {"id": "marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Beatles)"},
+        {"id": "angra_marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Angra 1993)"},
         {"id": "papercraft_cdp", "label": "Palco Banda Completa 2.5D (4 Músicos)"},
         {"id": "foto_real_papercraft", "label": "Foto Real Inteira 2.5D (Pessoa + Roupa + Fundo)"},
         {"id": "desenho_tinta_retro", "label": "Vollare Tinta & Pino (FK)"},
@@ -1149,7 +1152,18 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 pass
 
         update_job(job_id, progress=48, detail=f"[{motor_name}] Renderizando 1080p c/ Lip-Sync na música...")
-        if motor_name == "marionete_9x16":
+        if motor_name == "angra_marionete_9x16":
+            master_9x16 = scene_photo_path or (WS_ROOT / "docs" / "gallery" / "11_frame_mestre_vertical_9x16_angra.jpg")
+            aud_in = audio_path or (WS_ROOT / "inbox" / "angra_wuthering_heights_1993.mp4")
+            cover_p = WS_ROOT / "assets" / "frames_aprovacao" / "angels_cry_cover.jpg"
+            render_angra_video_9x16(
+                master_path=master_9x16,
+                audio_path=aud_in,
+                output_mp4=out_mp4,
+                cover_path=cover_p if cover_p.is_file() else None,
+                duration_limit=duration,
+            )
+        elif motor_name == "marionete_9x16":
             master_9x16 = scene_photo_path or (WS_ROOT / "docs" / "gallery" / "07_frame_mestre_vertical_9x16_beatles.jpg")
             aud_in = audio_path or (WS_ROOT / "inbox" / "beatles_dont_let_me_down.m4a")
             badge_p = WS_ROOT / "docs" / "gallery" / "01_foto_real_entrada_beatles.jpg"
