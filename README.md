@@ -8,8 +8,18 @@
 [![Audio QA](https://img.shields.io/badge/Broadcast%20QA--14.0%20LUFS%20%7C%20True--Peak-f59e0b?style=flat-square)](studio_server.py)
 
 <div align="center">
-  <img src="docs/gallery/05_beatles_dont_let_me_down_preview.gif" alt="Demonstração Animada — The Beatles em Banda de Papel Stop-Motion 12fps" width="100%" />
-  <p><em>Acima: Foto real dos Beatles transformada no <strong>Frame Mestre Padrão Ouro Banda de Papel</strong> (Etapa 1) e animada a <strong>12 fps ("em dois")</strong> sincronizada com "Don't Let Me Down" (Etapa 2) — <a href="docs/gallery/06_beatles_dont_let_me_down_amostra_40s.mp4">▶ Assistir amostra MP4 com áudio (40s)</a>.</em></p>
+  <table>
+    <tr>
+      <td align="center" width="38%">
+        <img src="docs/gallery/09_beatles_9x16_marionete_preview.gif" alt="Beatles 9:16 Vertical Estilo Marionete FK (Mão tocando + Pé batendo)" width="280" />
+        <br/><sub><strong>9:16 Vertical Nativo · Rig Marionete FK</strong><br/><a href="docs/gallery/10_beatles_9x16_marionete_amostra_40s.mp4">▶ Amostra 9:16 MP4 c/ Áudio (40s)</a></sub>
+      </td>
+      <td align="center" width="62%">
+        <img src="docs/gallery/08_quadro_marionete_9x16_4_estados.jpg" alt="Quadro dos 4 Estados 9:16 Marionete (Pé Levantado, Bumbo, Solo John e Harmonia)" width="100%" />
+        <br/><sub><strong>Cinemática de Pinos Rígidos (FK 2D + técnicas <em>Papermorph</em>):</strong> Mão varrendo cordas paradas no pino do cotovelo · Bota batendo no pino do calcanhar · Olhar seguindo quem canta solo</sub>
+      </td>
+    </tr>
+  </table>
 </div>
 
 ---

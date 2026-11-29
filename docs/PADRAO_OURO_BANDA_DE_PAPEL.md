@@ -51,7 +51,17 @@ Após a aprovação do Frame Mestre, `scripts/animate_approved_papercraft.py` an
 
 ![Quadro dos 4 Estados de Animação](gallery/04_quadro_4_estados_animacao.jpg)
 
-### Prévia Animada (12 fps Stop-Motion)
-![Prévia Animada Beatles Banda de Papel](gallery/05_beatles_dont_let_me_down_preview.gif)
+### Prévia Animada Vertical `9:16` — Estilo Marionete FK + *Papermorph* (`1080×1920`)
 
-- **Amostra MP4 com Áudio Sincronizado (40s — Intro + Refrão + Verso Solo + Harmonia):** [`docs/gallery/06_beatles_dont_let_me_down_amostra_40s.mp4`](gallery/06_beatles_dont_let_me_down_amostra_40s.mp4)
+![Quadro 4 Estados Marionete 9:16](gallery/08_quadro_marionete_9x16_4_estados.jpg)
+
+| Frame Mestre `9:16` Aprovado (Cena Ampliada) | Animação `9:16` Estilo Marionete (`12 fps`) |
+| :---: | :---: |
+| <img src="gallery/07_frame_mestre_vertical_9x16_beatles.jpg" width="320" /> | <img src="gallery/09_beatles_9x16_marionete_preview.gif" width="320" /> |
+
+- **Motor Vertical `9:16` Estilo Marionete (`scripts/animate_marionette_9x16.py`):**
+  - **Mão Mexendo (Pino no Cotovelo FK):** Antebraço + mão roliça girando rigidamente sobre cordas retas reconstruídas (zero deformação parallax) com sombra mascarada na articulação (*`cut.js` — DozenTwelve/Papermorph, MIT*);
+  - **Pé Batendo (Pino no Calcanhar):** Botas recortadas em RGBA levantando a ponta no contratempo e batendo seco no piso a cada bumbo;
+  - **Atuação *Papermorph*:** Visemas fonéticos estilo Rhubarb (`mouths.py` + linguinha rosa em `C`/`D`), olhar dos músicos seguindo quem canta solo (`eye-look`), pinos de latão `tack` na placa superior, `jit(f, k)` determinístico e flicker analógico de lâmpada.
+- **Amostra Vertical `9:16` MP4 com Áudio (40s):** [`docs/gallery/10_beatles_9x16_marionete_amostra_40s.mp4`](gallery/10_beatles_9x16_marionete_amostra_40s.mp4)
+- **Amostra Horizontal `16:9` MP4 com Áudio (40s):** [`docs/gallery/06_beatles_dont_let_me_down_amostra_40s.mp4`](gallery/06_beatles_dont_let_me_down_amostra_40s.mp4)

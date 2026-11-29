@@ -13,9 +13,14 @@ Sempre que transformar fotos/pessoas/cenas reais em animação de papel recortad
   - Sombras projetadas curtas e nítidas de recorte escuro (`2–3px`) entre as camadas sobrepostas + textura sutil de fibra de papel.
 - Referências visuais canônicas registradas no repositório: `docs/gallery/02_frame_mestre_aprovado_beatles.jpg` e `docs/gallery/03_referencia_estilo_banda_de_papel.jpg`.
 
-## 2. Fluxo Obrigatório em 2 Etapas (Approval Gate)
-1. **Etapa 1 — Frame Mestre Estático:** Converter a imagem real inteira no Frame Mestre estático do estilo Banda de Papel, inspecionar visualmente e obter aprovação do usuário antes de animar.
-2. **Etapa 2 — Animação Stop-Motion 12 fps c/ Música:** Animar diretamente sobre o Frame Mestre aprovado (preservando 100% do desenho aprovado) em cadência stop-motion **12 fps ("em dois" dentro de 24 fps)**, com *Replacement Animation* de bocas (fechadas no instrumental e abertas nas sílabas vocais reais por cantor ativo), piscadas escalonadas, pulsação rítmica por FFT e direção multicâmera sem planos estáticos longos.
+## 2. Formato Padrão `9:16` Vertical + Fluxo em 2 Etapas + Rig Estilo Marionete (`FK 2D` + `Papermorph`)
+1. **Formato Padrão Vertical `9:16` (`1080×1920`):** Expandir a cena verticalmente (parede superior livre para a placa pendurada em pinos de latão + cartão de letra; piso inferior livre mostrando todas as botas inteiras para baterem o compasso).
+2. **Etapa 1 — Frame Mestre Estático `9:16`:** Converter a imagem real inteira no Frame Mestre vertical `9:16` do estilo Banda de Papel (`docs/gallery/07_frame_mestre_vertical_9x16_beatles.jpg`), inspecionar visualmente e obter aprovação do usuário antes de animar.
+3. **Etapa 2 — Animação Stop-Motion `12 fps` Estilo Marionete (`scripts/animate_marionette_9x16.py`):**
+   - **Zero Parallax Elástico nos Braços/Pés:** Desmembrar as partes móveis em recortes RGBA rígidos sobre chapa limpa (cordas retas reconstruídas sob a mão e piso limpo atrás das botas);
+   - **Mão Mexendo (Pino no Cotovelo):** Rotação rígida `+15° / -13°` varrendo as cordas paradas, com sombra mascarada na junta (`cut.js` do *Papermorph*);
+   - **Pé Batendo (Pino no Calcanhar):** Ponta da bota levanta no contratempo e bate `0°` seco no chão em cima do bumbo (`FFT 45–165 Hz`);
+   - **Atuação Viva (*DozenTwelve/Papermorph*, MIT):** Visemas fonéticos Rhubarb (`mouths.py` / `paper.js` c/ linguinha rosa em `C`/`D`), olhos dos ouvintes seguindo quem canta solo (`eye-look`), piscadas escalonadas de 2 quadros, `jit(f, k)` determinístico de `0.35px` e flicker analógico de exposição.
 
 ## 3. Segurança, Privacidade e Preservação
 - Nunca expor caminhos locais de máquina de usuário, chaves de API, `.env` ou bancos `.db` em commits do repositório público.
