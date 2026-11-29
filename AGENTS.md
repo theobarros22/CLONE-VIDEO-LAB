@@ -20,7 +20,13 @@ Sempre que transformar fotos/pessoas/cenas reais em animação de papel recortad
    - **Zero Parallax Elástico nos Braços/Pés:** Desmembrar as partes móveis em recortes RGBA rígidos sobre chapa limpa (cordas retas reconstruídas sob a mão e piso limpo atrás das botas);
    - **Mão Mexendo (Pino no Cotovelo):** Rotação rígida `+15° / -13°` varrendo as cordas paradas, com sombra mascarada na junta (`cut.js` do *Papermorph*);
    - **Pé Batendo (Pino no Calcanhar):** Ponta da bota levanta no contratempo e bate `0°` seco no chão em cima do bumbo (`FFT 45–165 Hz`);
-   - **Atuação Viva (*DozenTwelve/Papermorph*, MIT):** Visemas fonéticos Rhubarb (`mouths.py` / `paper.js` c/ linguinha rosa em `C`/`D`), olhos dos ouvintes seguindo quem canta solo (`eye-look`), piscadas escalonadas de 2 quadros, `jit(f, k)` determinístico de `0.35px` e flicker analógico de exposição.
+   - **Atuação Viva (*DozenTwelve/Papermorph*, MIT):** Visemas fonéticos Rhubarb (`mouths.py` / `paper.js` c/ linguinha rosa em `C`/`D`), olhos dos ouvintes seguindo quem canta solo ou quem faz o solo instrumental (`eye-look`), piscadas escalonadas de 2 quadros, `jit(f, k)` determinístico de `0.35px` e flicker analógico de exposição.
+4. **Regras Avançadas de Palco Completo (`Geração 4 — scripts/animate_angra_9x16.py`):**
+   - **Aprendizado de Vídeo Real de Referência:** Extrair cortes reais (`shots`) e regime de movimento de câmera (ex.: deslize flutuante *glide* + cortes multi-câmera e *spotlight* no solo de guitarra);
+   - **Cabelos Compridos sem Rasgo (`Foreshortening Facial 2.5D`):** Quando os integrantes possuem cabelos compridos apoiados nos ombros, realizar inclinação de agudos (`-7px`) e *head-nod* rock (`±4.5px`) movendo o conjunto facial 2.5D sobre a chapa limpa do rosto, mantendo as mechas longas 100% contínuas;
+   - **Oclusão Z-Order & Cabo de Microfone Vivo:** Aplicar máscaras RGBA de oclusão para braços que emergem por trás de músicos à frente, e redesenhar cabos de microfone em curva de Bézier dinâmica com sombra projetada a `12 fps`;
+   - **Placa Superior Fixa:** Calibrar o centro vertical da câmera (`cy_norm`) para que a placa pendurada com a capa do álbum + nome da música/banda fique sempre visível no topo sem encostar nos personagens.
+   - Crônica completa ilustrada: `docs/EVOLUCAO_COMPLETA_DO_LABORATORIO.md`.
 
 ## 3. Segurança, Privacidade e Preservação
 - Nunca expor caminhos locais de máquina de usuário, chaves de API, `.env` ou bancos `.db` em commits do repositório público.

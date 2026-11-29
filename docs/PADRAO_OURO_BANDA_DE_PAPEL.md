@@ -70,14 +70,20 @@ Após a aprovação do Frame Mestre, `scripts/animate_approved_papercraft.py` an
 
 ## 3. Showcase #2 Registrado — *ANGRA: Wuthering Heights (Live 1993)* (`9:16` + Câmera Aprendida do Vídeo)
 
-![Quadro 4 Estados Angra 9:16](gallery/12_quadro_angra_9x16_4_estados.jpg)
-
-| Frame Mestre `9:16` Aprovado (4 Integrantes) | Animação `9:16` Estilo Marionete (`12 fps`) |
+| 1. Foto Original da Banda (1993) | 2. Estudo de DNA do Vídeo Real (20 Quadros) |
 | :---: | :---: |
-| <img src="gallery/11_frame_mestre_vertical_9x16_angra.jpg" width="320" /> | <img src="gallery/13_angra_9x16_marionete_preview.gif" width="320" /> |
+| <img src="gallery/15_angra_entrada_foto_banda_1993.jpg" width="320" /> | <img src="gallery/16_angra_estudo_dna_video_1993.jpg" width="380" /> |
+
+| 3. Etapa 1 Aprovada (`9:16` + Placa *Angels Cry*) | 4. Anatomia dos Pinos FK + *Papermorph* | 5. Etapa 2 Animada (`12 fps`) |
+| :---: | :---: | :---: |
+| <img src="gallery/17_angra_etapa1_aprovacao_com_placa.jpg" width="220" /> | <img src="gallery/18_angra_anatomia_pinos_marionete.jpg" width="290" /> | <img src="gallery/13_angra_9x16_marionete_preview.gif" width="220" /> |
+
+![Quadro 4 Estados Angra 9:16](gallery/12_quadro_angra_9x16_4_estados.jpg)
 
 - **Motor Dedicado (`scripts/animate_angra_9x16.py`):**
   - **DNA de Câmera Aprendido do Vídeo de 1993 (`40` cortes + câmera flutuante):** Deslize contínuo na introdução de piano (`00:00–00:35`) + cortes dinâmicos de estúdio entre plano geral, *push-in* no Andre Matos nos agudos (*"Heathcliff, it's me, I'm Cathy!"*), planos médios de Mariutti/Rafael e *spotlight* `1.50x` no **Solo de Guitarra do Kiko Loureiro (`03:16–03:41`)**;
-  - **Oclusão Z-Order + Cabo de Microfone Vivo:** Os antebraços de palhetada emergem por trás do ombro/braço à frente sem costuras, e o cabo do microfone do Andre é redesenhado em curva de Bézier contínua com sombra projetada a 12 fps;
+  - **Oclusão Z-Order + Cabo de Microfone Vivo + Foreshortening 2.5D:** Antebraços de palhetada emergem por trás do ombro/braço à frente sem costuras, rostos fazem inclinação de agudo e *head-nod* sem rasgar os cabelos compridos, e o cabo do microfone do Andre é redesenhado em curva de Bézier contínua com sombra projetada a `12 fps`;
   - **Placa Superior Fixa:** Capa oficial de *Angels Cry* + **`Wuthering Heights · ANGRA`** pendurada com 2 pinos de latão `tack` sempre visível no topo.
-- **Amostra Vertical `9:16` MP4 com Áudio (40s):** [`docs/gallery/14_angra_9x16_marionete_amostra_40s.mp4`](gallery/14_angra_9x16_marionete_amostra_40s.mp4)
+- **Amostra Refrão + Banda `9:16` MP4 com Áudio (`40s`):** [`docs/gallery/14_angra_9x16_marionete_amostra_40s.mp4`](gallery/14_angra_9x16_marionete_amostra_40s.mp4)
+- **Amostra Solo Kiko Loureiro `9:16` MP4 com Áudio (`25s`):** [`docs/gallery/19_angra_solo_kiko_amostra_25s.mp4`](gallery/19_angra_solo_kiko_amostra_25s.mp4)
+- **Histórico Completo das 4 Gerações do Motor:** [`docs/EVOLUCAO_COMPLETA_DO_LABORATORIO.md`](EVOLUCAO_COMPLETA_DO_LABORATORIO.md)

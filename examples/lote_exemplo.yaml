@@ -1,0 +1,22 @@
+# Exemplo de Lote YAML — CLONE VIDEO LAB (Padrão Ouro 9:16 Marionete FK + Papermorph)
+batch_name: banda_de_papel_showcases_9x16
+defaults:
+  fps: 24
+  resolution: 1080x1920
+
+items:
+  - id: beatles_dont_let_me_down_9x16
+    title: "Don't Let Me Down — The Beatles"
+    motor: marionete_9x16
+    photo: assets/frames_aprovacao/beatles_9x16_banda_de_papel_master.jpg
+    audio: inbox/beatles_dont_let_me_down.m4a
+    lyrics: "Don't let me down! | Nobody ever loved me like she does | Ooh, she does, yes, she does!"
+    duration: 40.0
+
+  - id: angra_wuthering_heights_1993_9x16
+    title: "Wuthering Heights — ANGRA (Angels Cry · 1993)"
+    motor: angra_marionete_9x16
+    photo: assets/frames_aprovacao/angra_9x16_banda_de_papel_master.jpg
+    audio: inbox/angra_wuthering_heights_1993.mp4
+    lyrics: "Heathcliff, it's me, I'm Cathy, I've come home! | I'm so cold, let me in-a-your window! | Solo de Guitarra · Kiko Loureiro"
+    duration: 40.0

@@ -5,6 +5,8 @@ inbox/*
 !inbox/.gitkeep
 assets/*
 !assets/.gitkeep
+!assets/frames_aprovacao/
+!assets/frames_aprovacao/**
 remakes/*
 !remakes/.gitkeep
 !docs/gallery/**
