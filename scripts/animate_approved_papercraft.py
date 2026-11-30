@@ -32,6 +32,7 @@ os.environ.setdefault("OMP_NUM_THREADS", "2")
 
 import cv2
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 
 # ---------------------------------------------------------------------------
@@ -477,12 +478,19 @@ def render_frame_12fps(
     cam_timeline: list[tuple[float, float, str]],
     out_w: int = 1920,
     out_h: int = 1080,
+    timeline: dict | None = None,
 ) -> np.ndarray:
     """Renderiza 1 quadro único de stop-motion (12 fps) preservando 100% do desenho aprovado."""
     frame = neutral_bgr.copy()
     h, w = frame.shape[:2]
 
     singers, vstyle = active_vocal_directive(t_sec)
+    cues = next((t.get("itens", []) for t in (timeline or {}).get("trilhas", []) if t.get("id") == "performance"), [])
+    frame_number = int(t_sec * (timeline or {}).get("fps", 24))
+    active_cues = [c for c in cues if not c.get("oculto") and c["t0"] <= frame_number < c["t1"]]
+    if any(c.get("tipo") == "impacto" for c in cues):
+        bass_v = max((float(c["param"].get("intensidade", 0)) for c in active_cues if c.get("tipo") == "impacto" and c["param"].get("instrumento") == "bumbo"), default=0.0)
+        hat_v = max((float(c["param"].get("intensidade", 0)) for c in active_cues if c.get("tipo") == "impacto" and c["param"].get("instrumento") in ("caixa", "cordas")), default=0.0)
 
     # 1. Escolha das bocas por integrante (Replacement Animation 12 fps!)
     for idx_b, name in enumerate(("paul", "george", "ringo", "john")):
@@ -512,6 +520,9 @@ def render_frame_12fps(
                 else:
                     m_state = 0
 
+        if any(c.get("tipo") == "visema" and c.get("param", {}).get("cantor") == name for c in cues):
+            cue = next((c for c in active_cues if c.get("tipo") == "visema" and c.get("param", {}).get("cantor") == name), None)
+            m_state = {"X": 0, "A": 0, "B": 1, "C": 2, "D": 3, "E": 4, "F": 4}.get(cue["param"].get("visema"), 0) if cue else 0
         draw_supersampled_mouth(frame, name, m_state, orig_patches)
 
         # 2. Piscadas escalonadas em papel (2 passos de 12fps = 0.16s)
@@ -554,6 +565,17 @@ def render_frame_12fps(
     sy = out_h / crop_h
     M_cam = np.array([[sx, 0.0, -x0 * sx], [0.0, sy, -y0 * sy]], dtype=np.float32)
     hd = cv2.warpAffine(frame, M_cam, (out_w, out_h), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE)
+    if timeline is not None:
+        captions = next((t.get("itens", []) for t in timeline.get("trilhas", []) if t.get("id") == "legendas"), [])
+        caption = next((c.get("param", {}).get("texto", "") for c in captions if not c.get("oculto") and c["t0"] <= frame_number < c["t1"]), "")
+        if caption:
+            image = Image.fromarray(cv2.cvtColor(hd, cv2.COLOR_BGR2RGB))
+            try:
+                font = ImageFont.truetype("arial.ttf", max(20, out_h // 28))
+            except OSError:
+                font = ImageFont.load_default()
+            ImageDraw.Draw(image).text((40, out_h - 80), caption, font=font, fill="white", stroke_width=3, stroke_fill="black")
+            hd = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
     return hd
 
 
@@ -589,6 +611,7 @@ def render_animated_music_video(
     duration: float = 0.0,
     out_w: int = 1920,
     out_h: int = 1080,
+    timeline: dict | None = None,
 ) -> Path:
     master = cv2.imread(str(master_path))
     if master is None:
@@ -600,6 +623,14 @@ def render_animated_music_video(
     tmp_wav, bass_env, vocal_env, hat_env, total_frames = analyze_audio_envelopes(audio_path, fps=fps, duration_limit=duration)
     total_dur = total_frames / float(fps)
     cam_tl = build_camera_timeline(total_dur)
+    if timeline is not None:
+        edl_fps = float(timeline["fps"])
+        shots = next((track.get("itens", []) for track in timeline.get("trilhas", []) if track.get("id") == "fundos"), [])
+        presets = ("wide", "john_lead", "paul_george", "punch_chorus", "ringo_fill")
+        cam_tl = [
+            (shot["t0"] / edl_fps, shot["t1"] / edl_fps, presets[(int(shot.get("param", {}).get("shot_index", 1)) - 1) % len(presets)])
+            for shot in shots if not shot.get("oculto") and shot["t0"] < shot["t1"]
+        ]
 
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
     tmp_vid = output_mp4.with_name(f"{output_mp4.stem}_raw_v.mp4")
@@ -642,7 +673,7 @@ def render_animated_music_video(
         v_v = float(vocal_env[min(f, len(vocal_env) - 1)])
         h_v = float(hat_env[min(f, len(hat_env) - 1)])
 
-        hd_bgr = render_frame_12fps(step12, t_sec, neutral, orig_patches, rig_cache, b_v, v_v, h_v, cam_tl, out_w=out_w, out_h=out_h)
+        hd_bgr = render_frame_12fps(step12, t_sec, neutral, orig_patches, rig_cache, b_v, v_v, h_v, cam_tl, out_w=out_w, out_h=out_h, timeline=timeline)
         raw_bytes = hd_bgr.tobytes()
         enc.stdin.write(raw_bytes)
         if f + 1 < total_frames:

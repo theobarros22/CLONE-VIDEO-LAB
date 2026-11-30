@@ -381,7 +381,8 @@
                       <ellipse cx="204" cy="295" rx="1.9" ry="2.6" fill="#141211"/>
                       <ellipse cx="187" cy="300" rx="2.8" ry="1.6" fill="#9c4843" opacity="0.45"/>
                       <ellipse cx="209" cy="300" rx="2.8" ry="1.6" fill="#9c4843" opacity="0.45"/>
-                      <line x1="195" y1="303" x2="201" y2="303" stroke="#181412" stroke-width="1.8" stroke-linecap="round"/>
+                      <line id="ringo-mouth-default" x1="195" y1="303" x2="201" y2="303" stroke="#181412" stroke-width="1.8" stroke-linecap="round"/>
+                      <g id="ringo-mouth-rig" transform="translate(198 303)" style="display:none"><line x1="-3" x2="3" stroke="#181412" stroke-width="1.8" stroke-linecap="round"/><ellipse fill="#6d2627"/></g>
                     </g>
                     <!-- Kit de bateria fiel ao original -->
                     <line x1="148" y1="302" x2="148" y2="394" stroke="#d8d6ce" stroke-width="2.6"/>
@@ -438,7 +439,8 @@
                       <ellipse cx="11" cy="314" rx="3.2" ry="1.8" fill="#bf7b72" opacity="0.45"/>
                       <ellipse cx="34" cy="314" rx="3.2" ry="1.8" fill="#bf7b72" opacity="0.45"/>
                       <path d="M15,317 Q23,313 31,317 Q23,316 15,317 Z" stroke="#1b1715" stroke-width="2" fill="none" stroke-linecap="round"/>
-                      <line x1="19" y1="321" x2="26" y2="321" stroke="#1b1715" stroke-width="1.7" stroke-linecap="round"/>
+                      <line id="paul-mouth-default" x1="19" y1="321" x2="26" y2="321" stroke="#1b1715" stroke-width="1.7" stroke-linecap="round"/>
+                      <g id="paul-mouth-rig" transform="translate(23 321)" style="display:none"><line x1="-3" x2="3" stroke="#181412" stroke-width="1.8" stroke-linecap="round"/><ellipse fill="#6d2627"/></g>
                     </g>
                   </g>
 
@@ -625,13 +627,14 @@
                         <ellipse cx="290" cy="309" rx="1.9" ry="2.7" fill="#141211"/>
                         <ellipse cx="272" cy="314" rx="3" ry="1.6" fill="#d97b73" opacity="0.4"/>
                         <ellipse cx="296" cy="314" rx="3" ry="1.6" fill="#d97b73" opacity="0.4"/>
-                        <line x1="281" y1="317" x2="287" y2="317" stroke="#181412" stroke-width="1.7" stroke-linecap="round"/>
+                        <line id="george-mouth-calm" x1="281" y1="317" x2="287" y2="317" stroke="#181412" stroke-width="1.7" stroke-linecap="round"/>
                       </g>
                       <g id="right-face-happy" style="display:none;">
                         <path d="M274 307 L279 310 L274 313" fill="none" stroke="#141211" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                         <path d="M294 307 L289 310 L294 313" fill="none" stroke="#141211" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        <path d="M279,316 L289,316 Q288,321 284,321 Q280,321 279,316 Z" fill="#7a2222"/>
+                        <path id="george-mouth-happy" d="M279,316 L289,316 Q288,321 284,321 Q280,321 279,316 Z" fill="#7a2222"/>
                       </g>
+                      <g id="george-mouth-rig" transform="translate(284 317)" style="display:none"><line x1="-3" x2="3" stroke="#181412" stroke-width="1.8" stroke-linecap="round"/><ellipse fill="#6d2627"/></g>
                     </g>
                   </g>
 
@@ -1012,6 +1015,19 @@
         }
       }
 
+      function setMemberMouth(name, idx) {
+        const rig = el(`${name}-mouth-rig`);
+        const defaults = name === 'george' ? ['george-mouth-calm', 'george-mouth-happy'] : [`${name}-mouth-default`];
+        defaults.forEach(id => { el(id).style.display = 'none'; });
+        rig.style.display = 'block';
+        const line = rig.querySelector('line'), oval = rig.querySelector('ellipse');
+        line.style.display = idx === 0 ? 'block' : 'none';
+        oval.style.display = idx === 0 ? 'none' : 'block';
+        const sizes = [[0, 0], [3, 2], [3.5, 3.5], [4.2, 4.8], [3, 4]];
+        const [rx, ry] = sizes[idx] || sizes[0];
+        oval.setAttribute('rx', rx); oval.setAttribute('ry', ry);
+      }
+
       // =========================================================================
       // CONVERSOR BROWSER PRO: SILHUETA FACETADA + LAB/CANSON + DIE-CUT TRIPLO
       // =========================================================================
@@ -1358,7 +1374,7 @@
           }
           return true;
         },
-        seekFrame(frame24, bassVal, vocalVal, lyricOverride) {
+        seekFrame(frame24, bassVal, vocalVal, lyricOverride, mouthOverride) {
           const qFrame12 = Math.floor(frame24 / 2);
           const qTime = qFrame12 / 12.0;
           const realT = frame24 / 24.0;
@@ -1369,6 +1385,12 @@
           }
           el('lyric-card').style.transform = `translateX(-50%) rotate(-0.8deg)`;
           applyStageFrame(qFrame12, qTime, bassVal, vocalVal, shot);
+          if (mouthOverride !== null && mouthOverride !== undefined) {
+            if (typeof mouthOverride === 'object') {
+              setMouth(mouthOverride.john ?? 0);
+              ['paul', 'george', 'ringo'].forEach(name => setMemberMouth(name, mouthOverride[name] ?? 0));
+            } else setMouth(mouthOverride);
+          }
           return true;
         }
       };
