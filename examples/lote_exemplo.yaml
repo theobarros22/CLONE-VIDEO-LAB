@@ -20,3 +20,16 @@ items:
     audio: inbox/angra_wuthering_heights_1993.mp4
     lyrics: "Heathcliff, it's me, I'm Cathy, I've come home! | I'm so cold, let me in-a-your window! | Solo de Guitarra · Kiko Loureiro"
     duration: 40.0
+
+  - id: secos_e_molhados_sangue_latino_1973_9x16
+    title: "Sangue Latino — Secos & Molhados (1973)"
+    motor: secos_marionete_9x16
+    photo: assets/frames_aprovacao/secos_9x16_banda_de_papel_master.jpg
+    audio: inbox/secos_e_molhados_sangue_latino.mp4
+    lyrics: "Jurei mentiras e sigo sozinho | Assumo os pecados... | Meu sangue latino, minh'alma cativa!"
+    duration: 40.0
+
+  - id: demo_conto_livro_popup_3d
+    title: "Conto Livro Pop-Up 3D"
+    motor: livro_popup_3d
+    duration: 16.0

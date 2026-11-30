@@ -86,4 +86,19 @@ Após a aprovação do Frame Mestre, `scripts/animate_approved_papercraft.py` an
   - **Placa Superior Fixa:** Capa oficial de *Angels Cry* + **`Wuthering Heights · ANGRA`** pendurada com 2 pinos de latão `tack` sempre visível no topo.
 - **Amostra Refrão + Banda `9:16` MP4 com Áudio (`40s`):** [`docs/gallery/14_angra_9x16_marionete_amostra_40s.mp4`](gallery/14_angra_9x16_marionete_amostra_40s.mp4)
 - **Amostra Solo Kiko Loureiro `9:16` MP4 com Áudio (`25s`):** [`docs/gallery/19_angra_solo_kiko_amostra_25s.mp4`](gallery/19_angra_solo_kiko_amostra_25s.mp4)
-- **Histórico Completo das 4 Gerações do Motor:** [`docs/EVOLUCAO_COMPLETA_DO_LABORATORIO.md`](EVOLUCAO_COMPLETA_DO_LABORATORIO.md)
+- **Histórico Completo das Gerações do Motor:** [`docs/EVOLUCAO_COMPLETA_DO_LABORATORIO.md`](EVOLUCAO_COMPLETA_DO_LABORATORIO.md)
+
+---
+
+## 4. Showcase #3 Registrado — *Secos & Molhados: Sangue Latino (1973)* (`9:16` + Dança, Penas & Closes 1973)
+
+![Quadro 4 Estados Secos & Molhados 9:16](gallery/21_quadro_secos_9x16_4_estados.jpg)
+
+| Frame Mestre `9:16` Aprovado (Trio 1973) | Animação `9:16` Estilo Marionete (`12 fps`) |
+| :---: | :---: |
+| <img src="gallery/20_frame_mestre_vertical_9x16_secos.jpg" width="300" /> | <img src="gallery/22_secos_9x16_marionete_preview.gif" width="300" /> |
+
+- **Motor Dedicado (`scripts/animate_secos_9x16.py`):**
+  - **Cabeça Kabuki + Cocar de Penas no Pino do Pescoço:** Rotação rígida `±5.5°` com reconstrução das pregas da cortina sob refletor via filtro 1D vertical `(1, 75)` e visemas fonéticos em português (`X..F` c/ língua rosa);
+  - **Dança Sinuosa + Oclusão da Braçadeira de Contas Vermelhas:** Braço esquerdo do Ney dançando desde a introdução de baixo e ganzá (`0:00–0:28`) sob a braçadeira vermelha, cabo de microfone em Bézier viva, violões de João Ricardo e Gerson Conrad (c/ punho branco de babados anos 70) e 4 botas batendo no pino do calcanhar!
+- **Amostra Vertical `9:16` MP4 com Áudio (`40s`):** [`docs/gallery/23_secos_9x16_marionete_amostra_40s.mp4`](gallery/23_secos_9x16_marionete_amostra_40s.mp4)

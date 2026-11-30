@@ -70,8 +70,10 @@ if VOLLARE_ROOT.is_dir():
 from animate_approved_papercraft import render_animated_music_video  # noqa: E402
 from animate_angra_9x16 import render_angra_video_9x16  # noqa: E402
 from animate_marionette_9x16 import render_marionette_video_9x16  # noqa: E402
+from animate_secos_9x16 import render_secos_video_9x16  # noqa: E402
 from photo_to_papercraft import photo_to_papercraft  # noqa: E402
 from render_papercraft_mp4 import find_headless_browser, render_video  # noqa: E402
+from render_popup_book_3d import render_popup_book_video  # noqa: E402
 from vollare_dispatch import (  # noqa: E402
     align_phonetic_lipsync,
     extract_person_alpha_rvm,
@@ -110,6 +112,8 @@ def discover_vollare_engines() -> list[dict]:
     engines = [
         {"id": "marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Beatles)"},
         {"id": "angra_marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Angra 1993)"},
+        {"id": "secos_marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Secos & Molhados 1973)"},
+        {"id": "livro_popup_3d", "label": "Livro Pop-Up 3D Multi-Plano (Dobradura 90° + Bokeh)"},
         {"id": "papercraft_cdp", "label": "Palco Banda Completa 2.5D (4 Músicos)"},
         {"id": "foto_real_papercraft", "label": "Foto Real Inteira 2.5D (Pessoa + Roupa + Fundo)"},
         {"id": "desenho_tinta_retro", "label": "Vollare Tinta & Pino (FK)"},
@@ -1152,7 +1156,25 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 pass
 
         update_job(job_id, progress=48, detail=f"[{motor_name}] Renderizando 1080p c/ Lip-Sync na música...")
-        if motor_name == "angra_marionete_9x16":
+        if motor_name == "livro_popup_3d":
+            render_popup_book_video(
+                output_mp4=out_mp4,
+                audio_path=audio_path,
+                duration=duration,
+                title=title,
+            )
+        elif motor_name == "secos_marionete_9x16":
+            master_9x16 = scene_photo_path or (WS_ROOT / "assets" / "frames_aprovacao" / "secos_9x16_banda_de_papel_master.jpg")
+            aud_in = audio_path or (WS_ROOT / "inbox" / "secos_e_molhados_sangue_latino.mp4")
+            badge_p = WS_ROOT / "assets" / "frames_aprovacao" / "secos_badge_1973.jpg"
+            render_secos_video_9x16(
+                master_path=master_9x16,
+                audio_path=aud_in,
+                output_mp4=out_mp4,
+                badge_path=badge_p if badge_p.is_file() else None,
+                duration_limit=duration,
+            )
+        elif motor_name == "angra_marionete_9x16":
             master_9x16 = scene_photo_path or (WS_ROOT / "docs" / "gallery" / "11_frame_mestre_vertical_9x16_angra.jpg")
             aud_in = audio_path or (WS_ROOT / "inbox" / "angra_wuthering_heights_1993.mp4")
             cover_p = WS_ROOT / "assets" / "frames_aprovacao" / "angels_cry_cover.jpg"

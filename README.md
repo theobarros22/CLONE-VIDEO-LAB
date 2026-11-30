@@ -10,19 +10,23 @@
 <div align="center">
   <table>
     <tr>
-      <td align="center" width="50%">
-        <img src="docs/gallery/09_beatles_9x16_marionete_preview.gif" alt="Beatles 9:16 Vertical Estilo Marionete FK" width="250" />
-        <br/><sub><strong>Showcase #1 — The Beatles (<em>Don't Let Me Down</em>)</strong><br/><a href="docs/gallery/10_beatles_9x16_marionete_amostra_40s.mp4">▶ Amostra 9:16 MP4 c/ Áudio (40s)</a></sub>
+      <td align="center" width="33%">
+        <img src="docs/gallery/09_beatles_9x16_marionete_preview.gif" alt="Beatles 9:16 Vertical Estilo Marionete FK" width="205" />
+        <br/><sub><strong>#1 — The Beatles</strong><br/><em>Don't Let Me Down</em><br/><a href="docs/gallery/10_beatles_9x16_marionete_amostra_40s.mp4">▶ Amostra 9:16 (40s)</a></sub>
       </td>
-      <td align="center" width="50%">
-        <img src="docs/gallery/13_angra_9x16_marionete_preview.gif" alt="ANGRA 9:16 Vertical Estilo Marionete FK (Wuthering Heights 1993)" width="250" />
-        <br/><sub><strong>Showcase #2 — ANGRA (<em>Wuthering Heights · Live 1993</em>)</strong><br/><a href="docs/gallery/14_angra_9x16_marionete_amostra_40s.mp4">▶ Refrão 9:16 c/ Áudio (40s)</a> · <a href="docs/gallery/19_angra_solo_kiko_amostra_25s.mp4">🎸 Solo Kiko Loureiro (25s)</a></sub>
+      <td align="center" width="34%">
+        <img src="docs/gallery/13_angra_9x16_marionete_preview.gif" alt="ANGRA 9:16 Vertical Estilo Marionete FK" width="205" />
+        <br/><sub><strong>#2 — ANGRA (1993)</strong><br/><em>Wuthering Heights</em><br/><a href="docs/gallery/14_angra_9x16_marionete_amostra_40s.mp4">▶ Refrão (40s)</a> · <a href="docs/gallery/19_angra_solo_kiko_amostra_25s.mp4">🎸 Solo (25s)</a></sub>
+      </td>
+      <td align="center" width="33%">
+        <img src="docs/gallery/22_secos_9x16_marionete_preview.gif" alt="Secos & Molhados 9:16 Vertical Estilo Marionete FK (Sangue Latino 1973)" width="205" />
+        <br/><sub><strong>#3 — Secos &amp; Molhados (1973)</strong><br/><em>Sangue Latino</em><br/><a href="docs/gallery/23_secos_9x16_marionete_amostra_40s.mp4">▶ Amostra 9:16 (40s)</a></sub>
       </td>
     </tr>
   </table>
   <p>
-    <img src="docs/gallery/12_quadro_angra_9x16_4_estados.jpg" alt="Quadro dos 4 Estados 9:16 Marionete — ANGRA Wuthering Heights (Intro Glide, Refrão Agudo, Banda Rock e Solo Kiko Loureiro)" width="100%" />
-    <br/><sub><strong>Cinemática de Pinos Rígidos (FK 2D + <em>Papermorph</em> + Câmera Aprendida do Vídeo):</strong> Mão varrendo cordas retas no pino do cotovelo · Botas/tênis batendo no pino do calcanhar · Cabo do microfone em curva dinâmica · Placa superior fixa + olhar seguindo quem canta ou sola</sub>
+    <img src="docs/gallery/21_quadro_secos_9x16_4_estados.jpg" alt="Quadro dos 4 Estados 9:16 Marionete — Secos & Molhados Sangue Latino (1973)" width="100%" />
+    <br/><sub><strong>Cinemática de Pinos Rígidos (FK 2D + <em>Papermorph</em> + Câmera Aprendida do Vídeo):</strong> Mão varrendo cordas retas no pino do cotovelo · Botas batendo no pino do calcanhar · Cabeça/penas do Ney no pino do pescoço · Cabo do microfone em Bézier viva + Placa superior fixa</sub>
   </p>
 </div>
 
@@ -65,7 +69,8 @@ Toda a evolução arquitetural do projeto — desde os primeiros testes `16:9` a
 | **Geração 1** | Broadcast Control Center (`studio_server.py`), Timeline NLE de 6 pistas, Clone Workbench e QA `-14 LUFS` | Estação Web Local (`:8795`) |
 | **Geração 2** | **Padrão Ouro "Banda de Papel"** (zero JibJab, zero borda branca) + Fluxo Obrigatório em 2 Etapas (`16:9`) | *The Beatles — Don't Let Me Down* (`16:9`) |
 | **Geração 3** | **Expansão Vertical Nativa `9:16`** + Rig Marionete FK Rígido (cotovelo + calcanhar) + regras **`Papermorph`** (`cut.js`, visemas Rhubarb c/ língua rosa, `eye-look`, `tack` pins) | *The Beatles — Don't Let Me Down* (`9:16`) |
-| **Geração 4** | **Aprendizado de Câmera & Atuação de Vídeo Real** (`40` cortes + câmera flutuante anos 90) + **Oclusão Z-Order** + **Cabo de Microfone em Bézier Viva** + **Foreshortening 2.5D** em cabelos longos + **Placa Superior Fixa** | *ANGRA — Wuthering Heights (Live 1993)* (`9:16`) |
+| **Geração 4** | **Aprendizado de Câmera & Atuação de Vídeo Real** + **Oclusão Z-Order** + **Cabo de Microfone em Bézier Viva** + **Filtro 1D Vertical de Cortina sob Refletor** + **Placa Superior Fixa** | *ANGRA (1993)* & *Secos & Molhados — Sangue Latino (1973)* |
+| **Geração 5** | **Motor Livro Pop-Up 3D Multi-Plano (`scripts/render_popup_book_3d.py`)**: livro aberto em mesa de madeira c/ dobradura física `90°`, mergulho de câmera `1/Z`, desfoque óptico *Bokeh* em 1º plano e luz quente interna | `livro_popup_3d` (`docs/gallery/24_quadro_popup_book_3d_4_estados.jpg`) |
 
 #### Pipeline Visual Completo Registrado — *ANGRA: "Wuthering Heights" (Live 1993)*
 
@@ -136,6 +141,8 @@ CLONE-VIDEO-LAB/
 ├── scripts/
 │   ├── animate_marionette_9x16.py              # Motor 9:16 Marionete FK + Papermorph (Showcase #1: The Beatles)
 │   ├── animate_angra_9x16.py                   # Motor 9:16 Marionete FK + Papermorph + Câmera 1993 (Showcase #2: ANGRA)
+│   ├── animate_secos_9x16.py                   # Motor 9:16 Marionete FK + Papermorph + Dança/Câmera 1973 (Showcase #3: Secos & Molhados)
+│   ├── render_popup_book_3d.py                 # Motor Geração 5: Livro Pop-Up 3D Multi-Plano (Dobradura 90° + Parallax 1/Z + Bokeh)
 │   ├── animate_approved_papercraft.py          # Motor Etapa 2 (16:9): anima Frame Mestre aprovado em 12fps + Lip-Sync + FFT
 │   ├── photo_to_papercraft.py                  # Extrator de DNA visual (pele, cabelo, barba, roupa) p/ bonecos de papel
 │   ├── render_papercraft_mp4.py                # Renderizador Full HD via Chrome Headless CDP + FFmpeg

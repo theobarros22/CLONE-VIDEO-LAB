@@ -93,19 +93,44 @@ Seguindo nossa regra inegociável de **2 Etapas**, geramos primeiro o quadro ver
 
 ---
 
+## Caso #3 Completo — *Secos & Molhados: "Sangue Latino" (1973)* (`Dança + Maquiagem Kabuki + Cortina sob Refletor`)
+
+Com o terceiro clássico (**Secos & Molhados** — **João Ricardo**, **Ney Matogrosso** e **Gerson Conrad** na apresentação rara da TV Cultura em 1973), o motor incorporou **rotação rígida de cabeça inteira com cocar de penas**, **filtro 1D vertical `(1, 75)` para reconstrução de cortina franzida sob refletor radial**, **braçadeira física de contas vermelhas sobre o pino do braço dançante** e **punhos brancos de babados anos 70**.
+
+![Quadro 4 Estados Secos & Molhados 9:16](gallery/21_quadro_secos_9x16_4_estados.jpg)
+
+| Frame Mestre `9:16` Aprovado (Trio 1973) | Animação `9:16` Estilo Marionete (`12 fps`) |
+| :---: | :---: |
+| <img src="gallery/20_frame_mestre_vertical_9x16_secos.jpg" width="240" /> | <img src="gallery/22_secos_9x16_marionete_preview.gif" width="240" /> |
+
+- **Amostra Vertical `9:16` MP4 com Áudio (`40s`):** [`docs/gallery/23_secos_9x16_marionete_amostra_40s.mp4`](gallery/23_secos_9x16_marionete_amostra_40s.mp4)
+
+---
+
+## Geração 5 — Novo Motor Separado: **Livro Pop-Up 3D Multi-Plano** (`scripts/render_popup_book_3d.py`)
+
+Criamos também um motor independente (`livro_popup_3d`) para narrativas e aberturas em **Livro Pop-Up 3D sobre mesa de madeira**, combinando:
+1. **Dobradura Física `90°` por Homografia (`cv2.getPerspectiveTransform`):** Cada recorte de papel levanta de `82°` deitado na página até `90°` em pé sobre o vinco com sombra projetada dinâmica;
+2. **Mergulho de Câmera `1/Z` + Foco Raso Óptico (*Foreground Bokeh*):** Árvores/elementos em primeiro plano passam desfocados diante da lente enquanto as janelas e a porta da casinha acendem luz dourada interna;
+3. **Pull-Back Teatral Final:** A câmera recua no encerramento revelando o teatro pop-up aberto sobre a mesa.
+
+![Quadro 4 Estados Motor Livro Pop-Up 3D](gallery/24_quadro_popup_book_3d_4_estados.jpg)
+
+---
+
 ## Como Reproduzir Qualquer Etapa no Terminal
 
 ```powershell
-# 1. Gerar folhas de prova (smoke test de 4 estados + chapa limpa) — The Beatles (9:16)
+# 1. Smoke tests de 4 estados (Beatles, ANGRA, Secos & Molhados e Livro Pop-Up 3D)
 .\.venv\Scripts\python.exe scripts\animate_marionette_9x16.py --smoke-only
-
-# 2. Gerar folhas de prova (smoke test de 4 estados + chapa limpa) — ANGRA (9:16)
 .\.venv\Scripts\python.exe scripts\animate_angra_9x16.py --smoke-only
+.\.venv\Scripts\python.exe scripts\animate_secos_9x16.py --smoke-only
+.\.venv\Scripts\python.exe scripts\render_popup_book_3d.py --smoke-only
 
-# 3. Renderizar vídeo vertical 1080x1920 completo com áudio EBU R128 (-14 LUFS)
-.\.venv\Scripts\python.exe scripts\animate_angra_9x16.py `
-  --master-9x16 assets\frames_aprovacao\angra_9x16_banda_de_papel_master.jpg `
-  --cover assets\frames_aprovacao\angels_cry_cover.jpg `
-  --audio inbox\angra_wuthering_heights_1993.mp4 `
-  --output remakes\angra_9x16_marionete_wuthering_heights.mp4
+# 2. Renderizar Secos & Molhados — Sangue Latino (1973) completo em 9:16 (1080x1920, -14 LUFS)
+.\.venv\Scripts\python.exe scripts\animate_secos_9x16.py `
+  --master-9x16 assets\frames_aprovacao\secos_9x16_banda_de_papel_master.jpg `
+  --badge assets\frames_aprovacao\secos_badge_1973.jpg `
+  --audio inbox\secos_e_molhados_sangue_latino.mp4 `
+  --output remakes\secos_9x16_marionete_sangue_latino.mp4
 ```
