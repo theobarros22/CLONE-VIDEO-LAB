@@ -4,6 +4,7 @@ from __future__ import annotations
 import subprocess
 import json
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path
@@ -95,7 +96,7 @@ def decode_audio(path: Path, duration: float, sample_rate: int = 16000) -> np.nd
 
 
 def analyze_samples(samples: np.ndarray, sr: int, fps: int, singer: str, vocals: np.ndarray | None = None) -> list[dict]:
-    if fps <= 0 or sr <= 0 or singer not in ("john", "paul", "george", "ringo"):
+    if fps <= 0 or sr <= 0 or not isinstance(singer, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", singer):
         raise ValueError("Parâmetros de análise inválidos.")
     hop = max(1, round(sr * .02))
     window = 1024

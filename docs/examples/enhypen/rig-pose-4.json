@@ -1,0 +1,12 @@
+{
+  "width": 941,
+  "height": 1672,
+  "characters": [
+    {"id": "integrante_1", "mouth": [125, 592, 26, 27]},
+    {"id": "integrante_2", "mouth": [372, 437, 26, 27]},
+    {"id": "integrante_3", "mouth": [609, 482, 27, 24]},
+    {"id": "integrante_4", "mouth": [790, 694, 27, 26]},
+    {"id": "integrante_5", "mouth": [283, 795, 26, 26]},
+    {"id": "integrante_6", "mouth": [535, 832, 29, 28]}
+  ]
+}

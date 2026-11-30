@@ -8,6 +8,13 @@ from auto_performance import analyze_samples, phonetic_cues
 
 
 class AutoPerformanceTest(unittest.TestCase):
+    def test_singer_is_not_limited_to_a_specific_band(self):
+        vocals = np.zeros(16000, dtype=np.float32)
+        vocals[8000:] = .2
+        cues = analyze_samples(np.zeros_like(vocals), 16000, 24, "integrante_6", vocals)
+        self.assertTrue(cues)
+        self.assertTrue(all(cue["param"]["cantor"] == "integrante_6" for cue in cues))
+
     def test_silence_produces_no_false_events(self):
         result = analyze_samples(np.zeros(32000, dtype=np.float32), 16000, 24, "john")
         self.assertEqual(result, [])
