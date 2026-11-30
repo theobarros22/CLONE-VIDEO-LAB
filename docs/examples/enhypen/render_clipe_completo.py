@@ -11,9 +11,9 @@ from scripts.generic_paper_rig import prepare_mouths, render_mouths, render_blin
 root = Path('.tools/enhypen-test')
 rig = validate_rig(json.loads((root / 'rig.json').read_text(encoding='utf8')))
 rig4 = validate_rig(json.loads((root / 'rig-pose-4.json').read_text(encoding='utf8')))
-rigs = [rig, rig, rig, rig4]
+rigs = [rig, rig, rig, rig4, rig]
 eyes = json.loads((root / 'olhos-calibrados.json').read_text(encoding='utf8'))
-images = [cv2.imread(str(root / name)) for name in ('master-aprovado.png', 'pose-2.png', 'pose-3.png', 'pose-4.png')]
+images = [cv2.imread(str(root / name)) for name in ('master-aprovado.png', 'pose-2.png', 'pose-3.png', 'pose-4.png', 'pose-5.png')]
 if any(image is None for image in images):
     raise RuntimeError('A pose image is missing')
 neutral = [prepare_mouths(image, pose_rig) for image, pose_rig in zip(images, rigs)]
@@ -38,8 +38,8 @@ audio = root / 'musica-original.m4a'
 events = analyze_samples(decode_audio(audio, duration), 16000, 24, 'member')
 beats = [c['t0'] / 24 for c in events if c['tipo'] == 'impacto'
          and c['param']['instrumento'] == 'bumbo' and c['param']['intensidade'] >= .28]
-cycle = (0, 1, 2, 1, 3, 2, 0, 3)
-output = root / 'clipe-banda-papel-v4.mp4'
+cycle = (0, 1, 2, 4, 3, 2, 4, 0, 3, 1)
+output = root / 'clipe-banda-papel-v5.mp4'
 cmd = ['ffmpeg', '-y', '-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'bgr24',
        '-s', '1080x1920', '-r', str(fps), '-i', '-', '-i', str(audio),
        '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'libx264', '-preset', 'veryfast',
@@ -69,5 +69,5 @@ finally:
     proc.stdin.close()
 if proc.wait() != 0:
     raise RuntimeError('FFmpeg failed')
-(root / 'estados-v4.json').write_text(json.dumps(states), encoding='utf8')
+(root / 'estados-v5.json').write_text(json.dumps(states), encoding='utf8')
 print('Finished', output, flush=True)

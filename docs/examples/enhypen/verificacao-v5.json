@@ -1,0 +1,8 @@
+{
+  "frames_expected": 2646,
+  "frames_decoded": 2646,
+  "mouth_crops_checked": 15876,
+  "deviation_over_18": 0,
+  "first_deviations": [],
+  "scope": "pixel comparison with expected rendered mouths, not phonetic or singer validation"
+}

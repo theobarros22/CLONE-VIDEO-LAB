@@ -6,8 +6,8 @@ from scripts.generic_paper_rig import render_blinks
 
 root = Path('.tools/enhypen-test')
 eyes = json.loads((root / 'olhos-calibrados.json').read_text(encoding='utf8'))
-states = json.loads((root / 'estados-v4.json').read_text(encoding='utf8'))
-images = [cv2.imread(str(root / n)) for n in ('master-aprovado.png', 'pose-2.png', 'pose-3.png', 'pose-4.png')]
+states = json.loads((root / 'estados-v5.json').read_text(encoding='utf8'))
+images = [cv2.imread(str(root / n)) for n in ('master-aprovado.png', 'pose-2.png', 'pose-3.png', 'pose-4.png', 'pose-5.png')]
 expected = {}
 for pose, image in enumerate(images):
     for name in eyes[pose]:
@@ -17,7 +17,7 @@ for pose, image in enumerate(images):
                    round((x+w+3)*1080/941), round((y+h+3)*1920/1672))
             x0,y0,x1,y1 = box
             expected[pose, name, index] = box, blink[y0:y1,x0:x1].copy()
-cap = cv2.VideoCapture(str(root / 'clipe-banda-papel-v4.mp4'))
+cap = cv2.VideoCapture(str(root / 'clipe-banda-papel-v5.mp4'))
 count = checked = failures = 0
 while True:
     ok, frame = cap.read()
