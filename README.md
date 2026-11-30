@@ -22,6 +22,19 @@
   </table>
 </div>
 
+## Exemplos: Secos & Molhados em papel
+
+O frame mestre e os estudos abaixo preservam o trio, figurinos, instrumentos e cenário no estilo Banda de Papel:
+
+| Frame mestre vertical | Quatro estados de atuação |
+| --- | --- |
+| ![Frame mestre do trio em papel](docs/gallery/20_frame_mestre_vertical_9x16_secos.jpg) | ![Estudo de quatro estados do rig](docs/gallery/21_quadro_secos_9x16_4_estados.jpg) |
+
+![Prévia animada do trio](docs/gallery/22_secos_9x16_marionete_preview.gif)
+
+- [Amostra original de 40 segundos com áudio](docs/gallery/23_secos_9x16_marionete_amostra_40s.mp4).
+- [Teste experimental da timeline de 4 segundos com áudio](docs/gallery/24_secos_timeline_teste_4s.mp4): utiliza visemas estimados e eventos rítmicos; as articulações e a precisão fonética ainda precisam de revisão.
+
 ---
 
 ## O Que o Nosso Projeto, Motor e Programa Fazem
