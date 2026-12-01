@@ -13,23 +13,25 @@
       69,
       81
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "01_b",
-    "discarded_pixels": 15,
+    "discarded_pixels": 0,
     "edge_pixels": 0,
     "components": 1,
-    "visible_pixels": 2479,
+    "visible_pixels": 2211,
     "detached_pixels": 0,
     "detached_ratio": 0.0,
     "largest_bbox": [
       10,
       7,
       67,
-      68
+      67
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "02_a",
@@ -45,7 +47,8 @@
       81,
       87
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "02_b",
@@ -61,7 +64,8 @@
       77,
       61
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "03_a",
@@ -77,7 +81,8 @@
       77,
       62
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "03_b",
@@ -93,7 +98,8 @@
       75,
       60
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "04_a",
@@ -109,7 +115,8 @@
       62,
       74
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "04_b",
@@ -125,7 +132,8 @@
       73,
       70
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "05_a",
@@ -141,7 +149,8 @@
       89,
       54
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "05_b",
@@ -157,7 +166,8 @@
       84,
       50
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "06_a",
@@ -173,7 +183,8 @@
       99,
       96
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   },
   {
     "name": "06_b",
@@ -189,6 +200,7 @@
       82,
       79
     ],
-    "alpha_threshold": 16
+    "alpha_threshold": 16,
+    "touches_edge": false
   }
 ]

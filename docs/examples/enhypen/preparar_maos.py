@@ -33,7 +33,7 @@ for name, (x0,y0,x1,y1) in regions:
         polygon -= np.array([x0,y0])
         cv2.fillPoly(guard, [polygon], 255)
         skin = ((r > 125) & (r-g > 12) & (r-b > 28)).astype(np.uint8)*255
-        mask = cv2.bitwise_or(mask, cv2.bitwise_and(guard, skin))
+        mask = cv2.bitwise_and(guard, skin)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3,3), np.uint8))
     before = inspect_alpha(mask)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
@@ -46,8 +46,20 @@ for name, (x0,y0,x1,y1) in regions:
     full = np.zeros(a.shape[:2], np.uint8)
     full[y0:y1,x0:x1] = mask
     part = np.dstack((a,full))
+    if name == '01_b':
+        crop = part[y0:y1,x0:x1,:3].copy()
+        repair = np.zeros(mask.shape, np.uint8)
+        gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+        repair[572-y0:582-y0, 175-x0:184-x0] = (gray[572-y0:582-y0, 175-x0:184-x0] < 135).astype(np.uint8)*255
+        repair = cv2.bitwise_and(repair, (mask > 16).astype(np.uint8)*255)
+        part[y0:y1,x0:x1,:3] = cv2.inpaint(crop, repair, 3, cv2.INPAINT_TELEA)
     cv2.imwrite(str(p / f'mao-{name}.png'), part[y0:y1,x0:x1])
     stage = composite_part(stage, part, (x0,y0), 0)
+cover_mask = np.zeros(a.shape[:2], np.uint8)
+cv2.fillPoly(cover_mask, [np.array([(234,590),(249,600),(250,624),(239,632),(221,620),(216,607)], np.int32)], 255)
+cover = np.dstack((a, cover_mask))
+stage = composite_part(stage, cover, (0,0), 0)
+cv2.imwrite(str(p / 'cobertura-punho-01b.png'), cover[585:635,210:255])
 cv2.imwrite(str(p / 'maos-recompostas.png'), stage)
 (p / 'maos-qa.json').write_text(json.dumps(report, indent=2), encoding='utf8')
 print(json.dumps(report))
