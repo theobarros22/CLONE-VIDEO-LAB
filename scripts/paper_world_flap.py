@@ -39,8 +39,53 @@ def draw_tab(paper, tip, tail, bend):
 
 
 class PaperFlap:
+    @classmethod
+    def from_points(cls, master, points):
+        """Extract visible hands around normalized wrist and palm coordinates."""
+        flap = cls.__new__(cls)
+        flap.plate = master.copy()
+        flap.hands = []
+        height, width = master.shape[:2]
+        scale = np.array([width - 1, height - 1])
+        occupied = np.zeros((height, width), np.uint8)
+        for index, point in enumerate(sorted(points, key=lambda point: point[2])):
+            wrist, pinch = np.rint(np.reshape(point, (2, 2)) * scale).astype(np.int32)
+            delta = pinch - wrist
+            reach = np.linalg.norm(delta)
+            if not 12 <= reach <= 120:
+                raise ValueError(f"Mão {index + 1}: marque o pulso e o centro da palma.")
+            margin = int(reach * .95) + 16
+            x, y = np.maximum(0, np.minimum(wrist, pinch) - margin)
+            right, bottom = np.minimum([width, height], np.maximum(wrist, pinch) + margin + 1)
+            crop = master[y:bottom, x:right]
+            w, p = wrist - [x, y], pinch - [x, y]
+            envelope = np.zeros(crop.shape[:2], np.uint8)
+            tip = np.rint(p + delta * .55).astype(np.int32)
+            cv2.line(envelope, tuple(w), tuple(tip), 255, max(8, round(reach * 1.45)))
+            lab = cv2.cvtColor(crop, cv2.COLOR_BGR2LAB).astype(np.int16)
+            color = np.abs(lab - lab[p[1], p[0]])
+            mask = ((color[..., 0] <= 53) & (color[..., 1] <= 15) &
+                    (color[..., 2] <= 18) & (envelope > 0)).astype(np.uint8)
+            mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+            _, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
+            region = labels[p[1], p[0]]
+            if region == 0 or stats[region, cv2.CC_STAT_AREA] < reach * 5:
+                raise ValueError(f"Mão {index + 1}: marque uma palma visível e isolada.")
+            matte = (labels == region).astype(np.uint8) * 255
+            covered = occupied[y:bottom, x:right]
+            if np.any((covered > 0) & (matte > 0)):
+                raise ValueError("As marcações de duas mãos se sobrepõem.")
+            covered[matte > 0] = 255
+            clean_mask = cv2.dilate(matte, np.ones((3, 3), np.uint8))
+            area = flap.plate[y:bottom, x:right]
+            clean = cv2.inpaint(crop, clean_mask, 4, cv2.INPAINT_TELEA)
+            area[clean_mask > 0] = clean[clean_mask > 0]
+            cutout = np.dstack((crop, cv2.GaussianBlur(matte, (3, 3), .55)))
+            swing = -12 if delta[0] < 0 else 12
+            flap.hands.append((cutout, (x, y), wrist, pinch, swing, 2 + min(index, 8) // 2))
+        return flap
+
     def __init__(self, directory: Path, master: np.ndarray):
-        self.master = master
         clean = cv2.imread(str(directory / "chapa-sem-maos.png"))
         if clean is None or clean.shape != master.shape:
             raise ValueError("The hand plate and master must have the same dimensions")
@@ -74,11 +119,12 @@ class PaperFlap:
                  (193, 179, 173), 3, cv2.LINE_AA)
         cutouts = []
         for index, (hand, origin, wrist, pinch, swing, entry) in enumerate(self.hands):
-            engage = ramp(entry, entry + 7, frame)
+            engage = ramp(entry, min(entry + 7, beat - 1), frame)
             # A small alternating wrist preload resolves into the main shared pull.
             angle = swing * (.22 * engage + .78 * strength) * (1 - ramp(beat + 1, release, frame))
             ox, oy = origin
-            matrix = cv2.getRotationMatrix2D((wrist[0] - ox, wrist[1] - oy), angle, 1)
+            center = float(wrist[0] - ox), float(wrist[1] - oy)
+            matrix = cv2.getRotationMatrix2D(center, angle, 1)
             local_contact = matrix @ np.array([pinch[0] - ox, pinch[1] - oy, 1])
             contact_x, contact_y = np.rint(local_contact + np.array(origin)).astype(int)
             tail_x = pinch[0] + (pinch[0] - paper.shape[1] / 2) * .035

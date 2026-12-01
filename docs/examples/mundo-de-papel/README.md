@@ -2,6 +2,15 @@
 
 Opção de pré-produção e montagem para aberturas e transições. Uma mão desliza uma folha na mesa. A banda muda de pose, a aba inferior se dobra e a câmera se aproxima até o papel preencher o quadro. A placa superior entra na passagem para a performance de “I Want You”.
 
+## Usar no estúdio
+
+1. Carregue a timeline do clipe e importe ou selecione o **Frame Mestre aprovado em papel, 9:16**.
+2. Clique em **Mundo de Papel**, selecione o Frame Mestre e marque **pulso → centro da palma** para cada mão visível. A ferramenta aceita de 1 a 16 mãos e guarda os pontos na EDL. Clique no bloco da pista **Abertura** para editar ou excluir.
+3. Escolha a duração entre 3 e 12 s, deixando espaço para a performance. Com o campo de batida em branco, o render analisa a trilha do clipe e usa o ataque grave mais forte na janela do puxão. Para ajustar a marcação, informe o instante manualmente.
+4. Use **Refazer clone** para gerar a prévia exportada. O efeito ocupa os quadros iniciais do vídeo. O áudio e a posição do restante da imagem seguem na mesma linha de tempo.
+
+O recorte automático usa a cor da palma e a região em volta dos dois pontos. Prefira mãos bem separadas do rosto e de objetos da mesma cor. Se uma mão estiver encoberta, prepare a arte com a mão visível antes de marcá-la.
+
 ## Versão com seis mãos articuladas
 
 [Abertura articulada em MP4, sem trilha](abertura-seis-maos.mp4) · [Storyboard com os contatos](storyboard-seis-maos.jpg)

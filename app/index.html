@@ -843,6 +843,7 @@
         <button id="btn-performance" type="button" class="px-2 py-0.5 rounded border border-cyan-500 text-cyan-200">Adicionar visema ou impacto</button>
         <button id="btn-performance-edit" type="button" class="px-2 py-0.5 rounded border border-cyan-500 text-cyan-200">Editar evento</button>
         <button id="btn-analyze-performance" type="button" class="px-2 py-0.5 rounded border border-cyan-500 text-cyan-200">Analisar música</button>
+        <button id="btn-paper-world" type="button" class="px-2 py-0.5 rounded border border-cyan-500 text-cyan-200">Mundo de Papel</button>
 
         <div class="flex items-center gap-1.5 pl-1 border-l border-[#1d2939]">
           <label for="tl-zoom" class="text-[10px] text-[#7f93ad] font-bold">ZOOM</label>
@@ -863,6 +864,7 @@
         <div class="h-5 flex items-center text-yellow-300 font-bold">C1 LEGENDA</div>
         <div class="h-7 flex items-center text-pink-300 font-bold">BOCAS</div>
         <div class="h-7 flex items-center text-orange-300 font-bold">MOVIMENTO</div>
+        <div class="h-7 flex items-center text-amber-200 font-bold">ABERTURA</div>
         <div class="h-5 flex items-center text-emerald-300 font-bold">A1 VOZ VAD</div>
         <div class="h-6 flex items-center text-sky-300 font-bold">A2 MÚSICA</div>
       </div>
@@ -894,6 +896,7 @@
           <div id="tl-c1-caps" class="h-5 rounded bg-[#0b1119] border border-[#1d2939] relative overflow-hidden"></div>
           <div id="tl-visemes" aria-label="Pista de visemas" class="h-7 rounded bg-[#0b1119] border border-[#1d2939] relative overflow-hidden"></div>
           <div id="tl-impacts" aria-label="Pista de movimentos" class="h-7 rounded bg-[#0b1119] border border-[#1d2939] relative overflow-hidden"></div>
+          <div id="tl-paper-world" aria-label="Pista de abertura" class="h-7 rounded bg-[#0b1119] border border-[#1d2939] relative overflow-hidden"></div>
 
           <!-- Pista A1: Envelope Vocal (VAD) -->
           <div class="h-5 rounded bg-[#070d12] border border-[#162330] relative overflow-hidden">
@@ -993,6 +996,31 @@
       <p>Os visemas são estimados. Revise os eventos na pista antes de exportar.</p>
       <button type="submit">Analisar</button>
       <button id="analysis-cancel" type="button">Cancelar</button>
+    </form>
+  </dialog>
+  <dialog id="paper-world-dialog" aria-labelledby="paper-world-title" class="bg-[#101b29] text-white border border-cyan-700 rounded-xl p-4 w-[min(38rem,94vw)]">
+    <form id="paper-world-form" aria-labelledby="paper-world-title" class="grid gap-2">
+      <h2 id="paper-world-title" class="font-bold">Abertura Mundo de Papel</h2>
+      <label for="paper-world-art">Frame Mestre aprovado (9:16)</label>
+      <select id="paper-world-art" required class="bg-[#0b1119] text-white"></select>
+      <label for="paper-world-length">Duração da abertura em segundos (3 a 12)</label>
+      <input id="paper-world-length" class="bg-[#0b1119] text-white" type="number" min="3" max="12" step="any" required>
+      <label for="paper-world-beat">Batida manual em segundos (opcional)</label>
+      <input id="paper-world-beat" class="bg-[#0b1119] text-white" type="number" min="0" step="any" aria-describedby="paper-world-beat-help">
+      <p id="paper-world-beat-help" class="text-xs">Em branco, o render procura o ataque grave da música.</p>
+      <p id="paper-world-mark-help" class="text-xs">Marque o pulso e o centro da palma de cada mão visível. Pelo teclado, use as setas e Enter.</p>
+      <button type="button" id="paper-world-mark" hidden aria-label="Marcar pulso ou palma" aria-describedby="paper-world-mark-help paper-world-count" class="relative justify-self-center p-0">
+        <img id="paper-world-image" alt="Frame Mestre para marcar as mãos" style="max-height:38vh;max-width:100%;width:auto;display:block">
+        <span id="paper-world-points" class="absolute inset-0 pointer-events-none" aria-hidden="true"></span>
+      </button>
+      <p id="paper-world-count" class="text-xs" aria-live="polite"></p>
+      <p id="paper-world-error" class="text-sm text-amber-200" role="alert"></p>
+      <div class="flex flex-wrap gap-3">
+        <button type="submit" id="paper-world-save" class="font-bold text-cyan-300">Salvar abertura</button>
+        <button type="button" id="paper-world-back">Remover última marca</button>
+        <button type="button" id="paper-world-delete" hidden>Excluir abertura</button>
+        <button type="button" id="paper-world-cancel">Cancelar</button>
+      </div>
     </form>
   </dialog>
   <script>
@@ -1551,6 +1579,19 @@
             lane.appendChild(button);
           });
         }
+        const openingLane = el('tl-paper-world');
+        openingLane.replaceChildren();
+        const opening = paperWorldCue();
+        if (opening) {
+          const clip = document.createElement('button');
+          clip.type = 'button';
+          clip.className = 'absolute inset-y-0 left-0 px-1 truncate bg-amber-800 text-amber-50 text-left';
+          clip.style.width = `${opening.t1 / totalFrames * 100}%`;
+          clip.textContent = 'Mundo de Papel';
+          clip.setAttribute('aria-label', `Editar Mundo de Papel, quadros 0 a ${opening.t1 - 1}`);
+          clip.addEventListener('click', openPaperWorld);
+          openingLane.appendChild(clip);
+        }
         drawTimelineWaveforms();
 
         // Eventos dos planos e legendas
@@ -1642,12 +1683,14 @@
       }
 
       async function sendEdlMutation(ops, locks, pedido) {
+        const blueprint = app.activeBpId;
         const res = await fetch('/api/edl-op', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ blueprint: app.activeBpId, ops, locks, pedido })
+          body: JSON.stringify({ blueprint, ops, locks, pedido })
         });
         const out = await res.json();
+        if (app.activeBpId !== blueprint) return out;
         if (out.ok) {
           app.edlState = out.edl;
           app.undoDepth = out.undo_depth || 0;
@@ -1657,6 +1700,7 @@
           el('status-text').textContent = out.error || 'ERRO EDL';
           renderTimeline();
         }
+        return out;
       }
 
       async function triggerEdlUndo() {
@@ -2187,7 +2231,7 @@
       }
       function openCueEditor(editing) {
         if (!app.edlState) { el('status-text').textContent = 'CARREGUE UMA TIMELINE'; return; }
-        const cues = getTrackItems('performance');
+        const cues = getTrackItems('performance').filter(cue => cue.tipo === 'visema' || cue.tipo === 'impacto');
         if (editing && !cues.length) { el('status-text').textContent = 'NENHUM EVENTO DE PERFORMANCE'; return; }
         const picker = el('cue-picker');
         picker.replaceChildren();
@@ -2252,7 +2296,118 @@
         await sendEdlMutation(ops, [], 'performance');
       });
 
+      let paperWorldMarks = [];
+      let paperWorldCursor = [.5, .5];
+      function paperWorldCue() {
+        return getTrackItems('performance').find(cue => cue.tipo === 'mundo_de_papel' && !cue.oculto);
+      }
+
+      function drawPaperWorldMarks() {
+        const marks = el('paper-world-points');
+        marks.replaceChildren();
+        for (const [index, [x, y]] of [...paperWorldMarks, paperWorldCursor].entries()) {
+          const dot = document.createElement('span');
+          dot.className = 'absolute rounded-full border-2 border-black -translate-x-1/2 -translate-y-1/2 w-3 h-3';
+          dot.style.left = `${x * 100}%`;
+          dot.style.top = `${y * 100}%`;
+          dot.style.backgroundColor = index === paperWorldMarks.length ? '#fff' : index % 2 ? '#ffc261' : '#46e6ff';
+          marks.appendChild(dot);
+        }
+        el('paper-world-count').textContent = `${Math.floor(paperWorldMarks.length / 2)} mãos. Próximo ponto: ${paperWorldMarks.length % 2 ? 'palma (dourado)' : 'pulso (azul)'}.`;
+      }
+
+      function openPaperWorld() {
+        if (!app.edlState) { el('status-text').textContent = 'CARREGUE UMA TIMELINE'; return; }
+        const cue = paperWorldCue();
+        const select = el('paper-world-art');
+        select.replaceChildren(new Option('Selecione uma imagem', ''));
+        for (const item of app.data.media) {
+          if (['photo', 'cast_locked'].includes(item.category) && /\.(png|jpe?g|webp)$/i.test(item.rel)) {
+            select.appendChild(new Option(item.name, item.rel));
+          }
+        }
+        if (cue && !Array.from(select.options).some(option => option.value === cue.param.arte)) {
+          select.appendChild(new Option(cue.param.arte, cue.param.arte));
+        }
+        select.value = cue?.param.arte || el('wb-photo').value;
+        if (!select.value) select.selectedIndex = 0;
+        const fps = app.edlState.fps || 24;
+        el('paper-world-length').value = cue ? cue.t1 / fps : Math.min(8.75, (app.edlState.duracao_quadros - 1) / fps).toFixed(3);
+        el('paper-world-beat').value = cue?.param.batida ?? '';
+        el('paper-world-delete').hidden = !cue;
+        el('paper-world-error').textContent = '';
+        paperWorldMarks = cue?.param.maos.flatMap(([wx, wy, px, py]) => [[wx, wy], [px, py]]) || [];
+        showPaperWorldArt();
+        el('paper-world-dialog').showModal();
+      }
+
+      function showPaperWorldArt() {
+        const select = el('paper-world-art');
+        const item = app.data.media.find(media => media.rel === select.value);
+        const src = item?.url || (select.value ? '/files/' + select.value.split('/').map(encodeURIComponent).join('/') : '');
+        el('paper-world-mark').hidden = !src;
+        if (src) el('paper-world-image').src = src;
+        paperWorldCursor = [.5, .5];
+        drawPaperWorldMarks();
+      }
+      el('btn-paper-world').addEventListener('click', openPaperWorld);
+      el('paper-world-cancel').addEventListener('click', () => el('paper-world-dialog').close());
+      el('paper-world-art').addEventListener('change', () => { paperWorldMarks = []; showPaperWorldArt(); });
+      el('paper-world-back').addEventListener('click', () => { paperWorldMarks.pop(); drawPaperWorldMarks(); });
+      el('paper-world-mark').addEventListener('keydown', event => {
+        const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+        if (!delta) return;
+        event.preventDefault();
+        event.stopPropagation();
+        paperWorldCursor = paperWorldCursor.map((pos, i) => Math.max(0, Math.min(1, pos + delta[i] * (event.shiftKey ? .02 : .004))));
+        drawPaperWorldMarks();
+      });
+      el('paper-world-mark').addEventListener('click', event => {
+        if (paperWorldMarks.length >= 32 || !el('paper-world-image').naturalWidth) return;
+        const rect = el('paper-world-image').getBoundingClientRect();
+        if (event.detail) paperWorldCursor = [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height]
+          .map(value => Math.max(0, Math.min(1, value)));
+        paperWorldMarks.push(paperWorldCursor);
+        drawPaperWorldMarks();
+      });
+      async function savePaperWorld(ops) {
+        const button = el('paper-world-save');
+        const remove = el('paper-world-delete');
+        button.disabled = remove.disabled = true;
+        try {
+          const result = await sendEdlMutation(ops, [], 'mundo_de_papel');
+          if (!result.ok) throw new Error(result.error || 'Falha ao salvar a abertura.');
+          el('paper-world-dialog').close();
+        } catch (error) {
+          el('paper-world-error').textContent = error.message;
+        } finally {
+          button.disabled = remove.disabled = false;
+        }
+      }
+      el('paper-world-delete').addEventListener('click', () => {
+        const cue = paperWorldCue();
+        if (cue) savePaperWorld([{ op: 'remover_cue', alvo: cue.id }]);
+      });
+      el('paper-world-form').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!paperWorldMarks.length || paperWorldMarks.length % 2) {
+          el('paper-world-error').textContent = 'Marque o pulso e a palma de pelo menos uma mão.';
+          return;
+        }
+        const maos = [];
+        for (let index = 0; index < paperWorldMarks.length; index += 2) {
+          maos.push([...paperWorldMarks[index], ...paperWorldMarks[index + 1]]);
+        }
+        const beat = el('paper-world-beat').value;
+        const param = { arte: el('paper-world-art').value, maos, batida: beat === '' ? null : Number(beat) };
+        const t1 = Math.round(Number(el('paper-world-length').value) * (app.edlState.fps || 24));
+        const cue = paperWorldCue();
+        savePaperWorld([cue ? { op: 'ajustar_param', alvo: cue.id, t1, param }
+          : { op: 'adicionar_cue', tipo: 'mundo_de_papel', t0: 0, t1, param }]);
+      });
+
       document.addEventListener('keydown', (ev) => {
+        if (el('paper-world-dialog').open) return;
         const target = ev.target;
         if (target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
         if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === 'z') {
