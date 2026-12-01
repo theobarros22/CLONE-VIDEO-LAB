@@ -15,6 +15,7 @@ Sempre que transformar fotos/pessoas/cenas reais em animação de papel recortad
 
 ## 2. Formato Padrão `9:16` Vertical + Fluxo em 2 Etapas + Rig Estilo Marionete (`FK 2D` + `Papermorph`)
 1. **Formato Padrão Vertical `9:16` (`1080×1920`):** Expandir a cena verticalmente (parede superior livre para a placa pendurada em pinos de latão + cartão de letra; piso inferior livre mostrando todas as botas inteiras para baterem o compasso).
+   - **Pesquisa de cenário antes do Frame Mestre:** Use **Pesquisar cenário** no estúdio. A letra ou o resumo orienta o clima. A origem confirmada inspira a ambientação e aparece com sua fonte. Use o PNG e a direção de arte como referência para a composição. Quando o tema ou a origem estiver em aberto, revise o fundo provisório antes de aprovar o Frame Mestre.
 2. **Etapa 1 — Frame Mestre Estático `9:16`:** Converter a imagem real inteira no Frame Mestre vertical `9:16` do estilo Banda de Papel (`docs/gallery/07_frame_mestre_vertical_9x16_beatles.jpg`), inspecionar visualmente e obter aprovação do usuário antes de animar.
 3. **Etapa 2 — Animação Stop-Motion `12 fps` Estilo Marionete (`scripts/animate_marionette_9x16.py`):**
    - **Zero Parallax Elástico nos Braços/Pés:** Desmembrar as partes móveis em recortes RGBA rígidos sobre chapa limpa (cordas retas reconstruídas sob a mão e piso limpo atrás das botas);

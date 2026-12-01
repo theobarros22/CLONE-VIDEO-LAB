@@ -23,6 +23,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")
 os.environ.setdefault("OMP_NUM_THREADS", "2")
 
 import argparse
+import base64
 import copy
 import ctypes
 import hashlib
@@ -1663,6 +1664,24 @@ class CloneLabHandler(BaseHTTPRequestHandler):
                     "meta": meta_info,
                 }
             )
+            return
+
+        if parsed.path == "/api/scene-research":
+            from scene_research import research_scene, scene_png
+
+            try:
+                if self.headers.get_content_type() == "application/x-www-form-urlencoded":
+                    values = urllib.parse.parse_qs(raw_body.decode("utf-8"), max_num_fields=8)
+                    request = {name: versions[0] for name, versions in values.items()}
+                else:
+                    request = json.loads(raw_body.decode("utf-8"))
+                result = research_scene(request)
+                if result["status"] == "ready":
+                    result["preview"] = base64.b64encode(scene_png(result)).decode("ascii")
+            except ValueError as error:
+                self._send_json({"ok": False, "error": str(error)}, 400)
+                return
+            self._send_json({"ok": True, **result})
             return
 
         payload = json.loads(raw_body.decode("utf-8") or "{}")

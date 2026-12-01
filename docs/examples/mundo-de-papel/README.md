@@ -80,9 +80,16 @@ No editor, a montagem equivalente é colocar a abertura de 0 a 8,75 s na faixa d
 
 ## Modelo para outras bandas ou grupos
 
-1. Escolha a interação e a consequência em uma frase. Exemplo: uma mão puxa a aba da folha e a aba vira a rampa de entrada da banda.
-2. Use o frame mestre aprovado como primeira arte. Escolha como segunda arte a pose mais próxima do primeiro quadro da performance.
-3. Para cada plano, marque começo e fim em quadros, ponto de contato, direção da luz, transformação da folha e posição final. Use um acento da faixa para a entrada da placa ou para o corte.
-4. Exporte e confira os três quadros ao redor da emenda, a leitura dos personagens e a continuidade do áudio. Para variar o exemplo sem nova arte de mesa ou mão, troque as duas imagens passadas ao renderizador.
+1. Abra **Pesquisar cenário** no painel **Reference Viewer**. Informe artista e faixa ou comece só pelo artista para consultar títulos. Confira a origem e o tema sugerido, baixe o PNG 1080 × 1920 e use a direção de arte com a foto do elenco ao criar o Frame Mestre. Para faixas sem letra disponível ou com interpretação em aberto, use **Usar minha letra ou resumo**.
+2. Escolha a interação e a consequência em uma frase. Uma mão pode puxar a aba da folha, que vira a rampa de entrada da banda.
+3. Use o Frame Mestre aprovado como primeira arte. Escolha como segunda arte a pose mais próxima do primeiro quadro da performance.
+4. Para cada plano, marque começo e fim em quadros, ponto de contato, direção da luz, transformação da folha e posição final. Use um acento da faixa para a entrada da placa ou para o corte.
+5. Exporte e confira os três quadros ao redor da emenda, a leitura dos personagens e a continuidade do áudio. Para variar o exemplo sem nova arte de mesa ou mão, troque as duas imagens passadas ao renderizador.
+
+### Pesquisa de cenário no exemplo dos Beatles
+
+Com **The Beatles** e **Don't Let Me Down**, o catálogo identifica Liverpool e a letra indica afeto. O fundo prévio usa céu azul, janelas âmbar e um cais recortado. A referência específica de Londres vem do registro da apresentação no telhado em Savile Row. [MusicBrainz](https://musicbrainz.org/artist/b10bbbfc-cf9e-42e0-be17-e2c3e1d2600d) · [História da faixa](https://www.thebeatles.com/dont-let-me-down-0)
+
+O servidor consulta o catálogo MusicBrainz e o índice LRCLIB por nome e faixa. A classificação de tema em português e inglês é heurística. O texto da letra é processado em memória e o resultado inclui apenas tema, direção de arte e referências. A foto e o áudio entram pela importação do estúdio. [MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_API) · [LRCLIB API](https://lrclib.net/docs)
 
 Referência de processo: [Create Paper-World Videos](https://github.com/lhlGitHub/create-paper-world-videos). A produção acima usa arte do estúdio e camadas originais.

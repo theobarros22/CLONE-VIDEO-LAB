@@ -728,6 +728,7 @@
               + MÚSICA
             </label>
           </div>
+          <button id="btn-scene-research" type="button" class="w-full rounded border border-cyan-500/50 py-2 text-cyan-200">Pesquisar cenário</button>
         </div>
       </div>
 
@@ -968,6 +969,46 @@
         </button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="scene-dialog" aria-labelledby="scene-title" class="rounded-lg border border-cyan-600 bg-[#101b29] p-5 text-white" style="width:min(90vw,760px)">
+    <form id="scene-form" method="post" action="/api/scene-research" aria-labelledby="scene-title" class="space-y-2">
+      <div class="flex items-center justify-between gap-4">
+        <h2 id="scene-title" class="text-base font-bold">Cenário para o Frame Mestre</h2>
+        <button id="scene-close" type="button" class="rounded border border-slate-500 px-3 py-2">Fechar</button>
+      </div>
+      <label for="scene-artist" class="block">Artista ou banda (obrigatório)</label>
+      <input id="scene-artist" name="artist" type="text" required maxlength="120" autofocus class="w-full rounded border border-slate-500 bg-[#0b1119] px-3 py-2">
+      <div id="scene-artist-choices" hidden>
+        <label for="scene-artist-id" class="block">Escolha o artista</label>
+        <select id="scene-artist-id" name="artist_id" disabled class="w-full rounded border border-slate-500 bg-[#0b1119] px-3 py-2"></select>
+      </div>
+      <label for="scene-track" class="block">Faixa (opcional para começar)</label>
+      <input id="scene-track" name="track" type="text" maxlength="160" list="scene-tracks" class="w-full rounded border border-slate-500 bg-[#0b1119] px-3 py-2">
+      <datalist id="scene-tracks"></datalist>
+      <details>
+        <summary class="cursor-pointer py-2">Usar minha letra ou resumo</summary>
+        <label for="scene-lyrics" class="block">Letra ou resumo (opcional)</label>
+        <textarea id="scene-lyrics" name="lyrics" maxlength="12000" rows="3" class="w-full rounded border border-slate-500 bg-[#0b1119] px-3 py-2"></textarea>
+      </details>
+      <button id="scene-submit" type="submit" class="rounded bg-cyan-300 px-4 py-2 font-semibold text-slate-950 disabled:opacity-60">Pesquisar</button>
+      <p id="scene-status" role="status"></p>
+    </form>
+    <section id="scene-result" hidden aria-labelledby="scene-result-title" class="mt-4 border-t border-slate-600 pt-3">
+      <h3 id="scene-result-title" class="text-sm font-bold">Prévia do fundo</h3>
+      <div class="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-[160px_1fr]">
+        <div>
+          <img id="scene-preview" width="160" height="284" alt="Fundo vertical de papel para revisão">
+          <a id="scene-download" download="cenario-9x16.png" class="block py-2 text-cyan-200 underline">Baixar PNG</a>
+        </div>
+        <div>
+          <p id="scene-summary" class="mb-2"></p>
+          <label for="scene-prompt" class="block">Direção de arte para gerar o Frame Mestre</label>
+          <textarea id="scene-prompt" readonly rows="7" class="w-full rounded border border-slate-500 bg-[#0b1119] px-3 py-2"></textarea>
+          <ul id="scene-sources" class="mt-2 list-inside list-disc text-sm"></ul>
+        </div>
+      </div>
+    </section>
   </dialog>
 
   <dialog id="cue-dialog" aria-labelledby="cue-dialog-title" style="background:#101b29;color:white;border:1px solid #3e7181;border-radius:10px;padding:20px;max-width:500px;width:90%">
@@ -1992,6 +2033,84 @@
 
       el('inp-add-videos').addEventListener('change', (e) => uploadMultipleVideos(e.target.files));
       el('inp-add-folder').addEventListener('change', (e) => uploadMultipleVideos(e.target.files));
+
+      const sceneForm = el('scene-form');
+      const sceneArtistChoice = el('scene-artist-id');
+      el('btn-scene-research').addEventListener('click', () => el('scene-dialog').showModal());
+      el('scene-close').addEventListener('click', () => el('scene-dialog').close());
+      el('scene-artist').addEventListener('input', () => {
+        sceneArtistChoice.replaceChildren();
+        sceneArtistChoice.disabled = true;
+        el('scene-artist-choices').hidden = true;
+        el('scene-tracks').replaceChildren();
+        el('scene-result').hidden = true;
+      });
+      sceneForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const submit = el('scene-submit');
+        if (submit.disabled) return;
+        const data = Object.fromEntries(new FormData(sceneForm));
+        submit.disabled = true;
+        el('scene-result').hidden = true;
+        el('scene-status').textContent = 'Pesquisando catálogo e referências…';
+        try {
+          const response = await fetch(sceneForm.action, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'A pesquisa não foi concluída.');
+          if (['artist', 'track', 'lyrics', 'artist_id'].some(name =>
+            (new FormData(sceneForm).get(name) || '') !== (data[name] || '')
+          )) {
+            el('scene-status').textContent = 'Os dados mudaram. Envie a pesquisa novamente.';
+            return;
+          }
+          if (result.status === 'choose_artist') {
+            sceneArtistChoice.replaceChildren(new Option('Selecione uma opção', ''));
+            for (const artist of result.artists) {
+              const title = [artist.name, artist.origin, artist.detail].filter(Boolean).join(' · ');
+              sceneArtistChoice.add(new Option(title, artist.id));
+            }
+            sceneArtistChoice.disabled = false;
+            sceneArtistChoice.required = true;
+            el('scene-artist-choices').hidden = false;
+            el('scene-status').textContent = 'Há mais de um artista com esse nome. Selecione um e pesquise de novo.';
+            sceneArtistChoice.focus();
+          } else if (result.status === 'choose_track') {
+            el('scene-tracks').replaceChildren(...result.tracks.map(title => new Option(title, title)));
+            el('scene-status').textContent = result.tracks.length
+              ? 'Escolha uma faixa sugerida ou digite outra e pesquise de novo.'
+              : 'Informe o nome da faixa para pesquisar o cenário.';
+            el('scene-track').focus();
+          } else {
+            el('scene-preview').src = `data:image/png;base64,${result.preview}`;
+            el('scene-download').href = el('scene-preview').src;
+            el('scene-prompt').value = result.prompt;
+            el('scene-summary').textContent = [
+              result.artist, result.track, result.origin || 'Origem em aberto', result.theme, result.basis
+            ].join(' · ');
+            el('scene-sources').replaceChildren(...result.sources.map(source => {
+              const item = document.createElement('li');
+              const link = document.createElement('a');
+              link.href = source.url;
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+              link.className = 'text-cyan-200 underline';
+              link.textContent = source.label;
+              item.append(link);
+              return item;
+            }));
+            el('scene-result').hidden = false;
+            el('scene-status').textContent = 'Fundo pronto para revisar antes de gerar o Frame Mestre.';
+          }
+        } catch (error) {
+          el('scene-status').textContent = error.message || 'A pesquisa não foi concluída.';
+        } finally {
+          submit.disabled = false;
+        }
+      });
 
       const dropzone = el('inbox-dropzone');
       ['dragenter', 'dragover'].forEach((evName) => {
