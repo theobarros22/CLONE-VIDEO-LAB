@@ -843,7 +843,7 @@
         <button id="btn-performance" type="button" class="px-2 py-0.5 rounded border border-cyan-500 text-cyan-200">Adicionar visema ou impacto</button>
         <button id="btn-performance-edit" type="button" class="px-2 py-0.5 rounded border border-cyan-500 text-cyan-200">Editar evento</button>
         <button id="btn-analyze-performance" type="button" class="px-2 py-0.5 rounded border border-cyan-500 text-cyan-200">Analisar música</button>
-        <button id="btn-paper-world" type="button" class="px-2 py-0.5 rounded border border-cyan-500 text-cyan-200">Mundo de Papel</button>
+        <button id="btn-paper-world" type="button" class="px-2 py-0.5 rounded border border-cyan-500 text-cyan-200">Efeitos de papel</button>
 
         <div class="flex items-center gap-1.5 pl-1 border-l border-[#1d2939]">
           <label for="tl-zoom" class="text-[10px] text-[#7f93ad] font-bold">ZOOM</label>
@@ -864,7 +864,7 @@
         <div class="h-5 flex items-center text-yellow-300 font-bold">C1 LEGENDA</div>
         <div class="h-7 flex items-center text-pink-300 font-bold">BOCAS</div>
         <div class="h-7 flex items-center text-orange-300 font-bold">MOVIMENTO</div>
-        <div class="h-7 flex items-center text-amber-200 font-bold">ABERTURA</div>
+        <div class="h-7 flex items-center text-amber-200 font-bold">EFEITOS</div>
         <div class="h-5 flex items-center text-emerald-300 font-bold">A1 VOZ VAD</div>
         <div class="h-6 flex items-center text-sky-300 font-bold">A2 MÚSICA</div>
       </div>
@@ -896,7 +896,7 @@
           <div id="tl-c1-caps" class="h-5 rounded bg-[#0b1119] border border-[#1d2939] relative overflow-hidden"></div>
           <div id="tl-visemes" aria-label="Pista de visemas" class="h-7 rounded bg-[#0b1119] border border-[#1d2939] relative overflow-hidden"></div>
           <div id="tl-impacts" aria-label="Pista de movimentos" class="h-7 rounded bg-[#0b1119] border border-[#1d2939] relative overflow-hidden"></div>
-          <div id="tl-paper-world" aria-label="Pista de abertura" class="h-7 rounded bg-[#0b1119] border border-[#1d2939] relative overflow-hidden"></div>
+          <div id="tl-paper-world" aria-label="Pista de efeitos de papel" class="h-7 rounded bg-[#0b1119] border border-[#1d2939] relative overflow-hidden"></div>
 
           <!-- Pista A1: Envelope Vocal (VAD) -->
           <div class="h-5 rounded bg-[#070d12] border border-[#162330] relative overflow-hidden">
@@ -1000,12 +1000,30 @@
   </dialog>
   <dialog id="paper-world-dialog" aria-labelledby="paper-world-title" class="bg-[#101b29] text-white border border-cyan-700 rounded-xl p-4 w-[min(38rem,94vw)]">
     <form id="paper-world-form" aria-labelledby="paper-world-title" class="grid gap-2">
-      <h2 id="paper-world-title" class="font-bold">Abertura Mundo de Papel</h2>
-      <label for="paper-world-art">Frame Mestre aprovado (9:16)</label>
-      <select id="paper-world-art" required class="bg-[#0b1119] text-white"></select>
-      <label for="paper-world-length">Duração da abertura em segundos (3 a 12)</label>
+      <h2 id="paper-world-title" class="font-bold">Efeitos de papel na timeline</h2>
+      <label for="paper-world-variant">Efeito</label>
+      <select id="paper-world-variant" class="bg-[#0b1119] text-white">
+        <option value="aba">Mundo de Papel · puxar a aba</option>
+        <option value="capa_disco">Capa de Disco Pop-up</option>
+        <option value="virada">Virada de Cenário</option>
+      </select>
+      <div id="paper-world-art-fields">
+        <label for="paper-world-art">Frame Mestre aprovado (9:16)</label>
+        <select id="paper-world-art" required class="bg-[#0b1119] text-white"></select>
+      </div>
+      <div id="paper-world-cover-fields" hidden>
+        <label for="paper-world-band">Banda na capa</label>
+        <input id="paper-world-band" maxlength="60" class="bg-[#0b1119] text-white">
+        <label for="paper-world-song">Nome da faixa</label>
+        <input id="paper-world-song" maxlength="80" class="bg-[#0b1119] text-white">
+      </div>
+      <div id="paper-world-start-fields" hidden>
+        <label for="paper-world-start">Início na timeline em segundos</label>
+        <input id="paper-world-start" type="number" min="0.01" step="any" class="bg-[#0b1119] text-white">
+      </div>
+      <label for="paper-world-length">Duração em segundos</label>
       <input id="paper-world-length" class="bg-[#0b1119] text-white" type="number" min="3" max="12" step="any" required>
-      <label for="paper-world-beat">Batida manual em segundos (opcional)</label>
+      <label for="paper-world-beat">Batida em segundos após o início do efeito (opcional)</label>
       <input id="paper-world-beat" class="bg-[#0b1119] text-white" type="number" min="0" step="any" aria-describedby="paper-world-beat-help">
       <p id="paper-world-beat-help" class="text-xs">Em branco, o render procura o ataque grave da música.</p>
       <p id="paper-world-mark-help" class="text-xs">Marque o pulso e o centro da palma de cada mão visível. Pelo teclado, use as setas e Enter.</p>
@@ -1016,9 +1034,9 @@
       <p id="paper-world-count" class="text-xs" aria-live="polite"></p>
       <p id="paper-world-error" class="text-sm text-amber-200" role="alert"></p>
       <div class="flex flex-wrap gap-3">
-        <button type="submit" id="paper-world-save" class="font-bold text-cyan-300">Salvar abertura</button>
+        <button type="submit" id="paper-world-save" class="font-bold text-cyan-300">Salvar efeito</button>
         <button type="button" id="paper-world-back">Remover última marca</button>
-        <button type="button" id="paper-world-delete" hidden>Excluir abertura</button>
+        <button type="button" id="paper-world-delete" hidden>Excluir efeito</button>
         <button type="button" id="paper-world-cancel">Cancelar</button>
       </div>
     </form>
@@ -1581,15 +1599,15 @@
         }
         const openingLane = el('tl-paper-world');
         openingLane.replaceChildren();
-        const opening = paperWorldCue();
-        if (opening) {
+        for (const opening of paperWorldCues()) {
           const clip = document.createElement('button');
           clip.type = 'button';
-          clip.className = 'absolute inset-y-0 left-0 px-1 truncate bg-amber-800 text-amber-50 text-left';
-          clip.style.width = `${opening.t1 / totalFrames * 100}%`;
-          clip.textContent = 'Mundo de Papel';
-          clip.setAttribute('aria-label', `Editar Mundo de Papel, quadros 0 a ${opening.t1 - 1}`);
-          clip.addEventListener('click', openPaperWorld);
+          clip.className = 'absolute inset-y-0 px-1 truncate bg-amber-800 text-amber-50 text-left';
+          clip.style.left = `${opening.t0 / totalFrames * 100}%`;
+          clip.style.width = `${(opening.t1 - opening.t0) / totalFrames * 100}%`;
+          clip.textContent = paperEffectName(opening);
+          clip.setAttribute('aria-label', `Editar ${clip.textContent}, quadros ${opening.t0} a ${opening.t1 - 1}`);
+          clip.addEventListener('click', () => openPaperWorld(opening));
           openingLane.appendChild(clip);
         }
         drawTimelineWaveforms();
@@ -2298,8 +2316,12 @@
 
       let paperWorldMarks = [];
       let paperWorldCursor = [.5, .5];
-      function paperWorldCue() {
-        return getTrackItems('performance').find(cue => cue.tipo === 'mundo_de_papel' && !cue.oculto);
+      let paperWorldEditing = null;
+      function paperWorldCues() {
+        return getTrackItems('performance').filter(cue => cue.tipo === 'mundo_de_papel' && !cue.oculto);
+      }
+      function paperEffectName(cue) {
+        return {capa_disco: 'Capa de Disco Pop-up', virada: 'Virada de Cenário'}[cue.param.variante] || 'Mundo de Papel';
       }
 
       function drawPaperWorldMarks() {
@@ -2316,9 +2338,9 @@
         el('paper-world-count').textContent = `${Math.floor(paperWorldMarks.length / 2)} mãos. Próximo ponto: ${paperWorldMarks.length % 2 ? 'palma (dourado)' : 'pulso (azul)'}.`;
       }
 
-      function openPaperWorld() {
+      function openPaperWorld(cue = null) {
         if (!app.edlState) { el('status-text').textContent = 'CARREGUE UMA TIMELINE'; return; }
-        const cue = paperWorldCue();
+        paperWorldEditing = cue;
         const select = el('paper-world-art');
         select.replaceChildren(new Option('Selecione uma imagem', ''));
         for (const item of app.data.media) {
@@ -2326,18 +2348,30 @@
             select.appendChild(new Option(item.name, item.rel));
           }
         }
-        if (cue && !Array.from(select.options).some(option => option.value === cue.param.arte)) {
+        if (cue?.param.arte && !Array.from(select.options).some(option => option.value === cue.param.arte)) {
           select.appendChild(new Option(cue.param.arte, cue.param.arte));
         }
         select.value = cue?.param.arte || el('wb-photo').value;
         if (!select.value) select.selectedIndex = 0;
         const fps = app.edlState.fps || 24;
-        el('paper-world-length').value = cue ? cue.t1 / fps : Math.min(8.75, (app.edlState.duracao_quadros - 1) / fps).toFixed(3);
+        const variant = cue?.param.variante || (cue ? 'aba' : paperWorldCues().some(item => item.t0 === 0) ? 'virada' : 'aba');
+        const style = el('paper-world-variant');
+        for (const option of style.options) {
+          option.disabled = Boolean(cue) && (option.value === 'virada') !== (cue.t0 > 0);
+          option.hidden = option.disabled;
+        }
+        style.value = variant;
+        el('paper-world-length').value = cue ? (cue.t1 - cue.t0) / fps
+          : variant === 'virada' ? 1.5 : Math.min(8.75, (app.edlState.duracao_quadros - 1) / fps).toFixed(3);
+        const introEnd = (paperWorldCues().find(item => item.t0 === 0)?.t1 || 1) / fps;
+        el('paper-world-start').value = cue ? cue.t0 / fps : Math.max(introEnd, el('vid-main').currentTime || 0).toFixed(3);
+        el('paper-world-band').value = cue?.param.banda || '';
+        el('paper-world-song').value = cue?.param.faixa || '';
         el('paper-world-beat').value = cue?.param.batida ?? '';
         el('paper-world-delete').hidden = !cue;
         el('paper-world-error').textContent = '';
-        paperWorldMarks = cue?.param.maos.flatMap(([wx, wy, px, py]) => [[wx, wy], [px, py]]) || [];
-        showPaperWorldArt();
+        paperWorldMarks = cue?.param.maos?.flatMap(([wx, wy, px, py]) => [[wx, wy], [px, py]]) || [];
+        updatePaperVariant();
         el('paper-world-dialog').showModal();
       }
 
@@ -2345,12 +2379,36 @@
         const select = el('paper-world-art');
         const item = app.data.media.find(media => media.rel === select.value);
         const src = item?.url || (select.value ? '/files/' + select.value.split('/').map(encodeURIComponent).join('/') : '');
-        el('paper-world-mark').hidden = !src;
-        if (src) el('paper-world-image').src = src;
+        const markings = el('paper-world-variant').value === 'aba';
+        el('paper-world-mark').hidden = !src || !markings;
+        if (src && markings) el('paper-world-image').src = src;
         paperWorldCursor = [.5, .5];
         drawPaperWorldMarks();
       }
-      el('btn-paper-world').addEventListener('click', openPaperWorld);
+      function updatePaperVariant() {
+        const variant = el('paper-world-variant').value;
+        const virada = variant === 'virada';
+        el('paper-world-art-fields').hidden = virada;
+        el('paper-world-art').required = !virada;
+        el('paper-world-art').disabled = virada;
+        el('paper-world-start-fields').hidden = !virada;
+        el('paper-world-start').required = virada;
+        el('paper-world-start').disabled = !virada;
+        el('paper-world-cover-fields').hidden = variant !== 'capa_disco';
+        el('paper-world-band').required = variant === 'capa_disco';
+        el('paper-world-mark-help').hidden = variant !== 'aba';
+        el('paper-world-count').hidden = variant !== 'aba';
+        el('paper-world-back').hidden = variant !== 'aba';
+        el('paper-world-length').min = virada ? '1' : '3';
+        el('paper-world-length').max = virada ? '3' : '12';
+        showPaperWorldArt();
+      }
+      el('btn-paper-world').addEventListener('click', () => openPaperWorld());
+      el('paper-world-variant').addEventListener('change', () => {
+        el('paper-world-length').value = {aba: 8.75, capa_disco: 6, virada: 1.5}[el('paper-world-variant').value];
+        el('paper-world-beat').value = '';
+        updatePaperVariant();
+      });
       el('paper-world-cancel').addEventListener('click', () => el('paper-world-dialog').close());
       el('paper-world-art').addEventListener('change', () => { paperWorldMarks = []; showPaperWorldArt(); });
       el('paper-world-back').addEventListener('click', () => { paperWorldMarks.pop(); drawPaperWorldMarks(); });
@@ -2385,12 +2443,13 @@
         }
       }
       el('paper-world-delete').addEventListener('click', () => {
-        const cue = paperWorldCue();
+        const cue = paperWorldEditing;
         if (cue) savePaperWorld([{ op: 'remover_cue', alvo: cue.id }]);
       });
       el('paper-world-form').addEventListener('submit', event => {
         event.preventDefault();
-        if (!paperWorldMarks.length || paperWorldMarks.length % 2) {
+        const variante = el('paper-world-variant').value;
+        if (variante === 'aba' && (!paperWorldMarks.length || paperWorldMarks.length % 2)) {
           el('paper-world-error').textContent = 'Marque o pulso e a palma de pelo menos uma mão.';
           return;
         }
@@ -2399,11 +2458,19 @@
           maos.push([...paperWorldMarks[index], ...paperWorldMarks[index + 1]]);
         }
         const beat = el('paper-world-beat').value;
-        const param = { arte: el('paper-world-art').value, maos, batida: beat === '' ? null : Number(beat) };
-        const t1 = Math.round(Number(el('paper-world-length').value) * (app.edlState.fps || 24));
-        const cue = paperWorldCue();
-        savePaperWorld([cue ? { op: 'ajustar_param', alvo: cue.id, t1, param }
-          : { op: 'adicionar_cue', tipo: 'mundo_de_papel', t0: 0, t1, param }]);
+        const param = { variante, batida: beat === '' ? null : Number(beat) };
+        if (variante !== 'virada') param.arte = el('paper-world-art').value;
+        if (variante === 'aba') param.maos = maos;
+        if (variante === 'capa_disco') {
+          param.banda = el('paper-world-band').value.trim();
+          param.faixa = el('paper-world-song').value.trim();
+        }
+        const fps = app.edlState.fps || 24;
+        const t0 = variante === 'virada' ? Math.round(Number(el('paper-world-start').value) * fps) : 0;
+        const t1 = t0 + Math.round(Number(el('paper-world-length').value) * fps);
+        const cue = paperWorldEditing;
+        savePaperWorld([cue ? { op: 'ajustar_param', alvo: cue.id, t0, t1, param }
+          : { op: 'adicionar_cue', tipo: 'mundo_de_papel', t0, t1, param }]);
       });
 
       document.addEventListener('keydown', (ev) => {

@@ -5,11 +5,20 @@ Opção de pré-produção e montagem para aberturas e transições. Uma mão de
 ## Usar no estúdio
 
 1. Carregue a timeline do clipe e importe ou selecione o **Frame Mestre aprovado em papel, 9:16**.
-2. Clique em **Mundo de Papel**, selecione o Frame Mestre e marque **pulso → centro da palma** para cada mão visível. A ferramenta aceita de 1 a 16 mãos e guarda os pontos na EDL. Clique no bloco da pista **Abertura** para editar ou excluir.
+2. Clique em **Efeitos de papel**, escolha **Mundo de Papel**, selecione o Frame Mestre e marque **pulso → centro da palma** para cada mão visível. A ferramenta aceita de 1 a 16 mãos e guarda os pontos na EDL. Clique no bloco da pista **Efeitos** para editar ou excluir.
 3. Escolha a duração entre 3 e 12 s, deixando espaço para a performance. Com o campo de batida em branco, o render analisa a trilha do clipe e usa o ataque grave mais forte na janela do puxão. Para ajustar a marcação, informe o instante manualmente.
 4. Use **Refazer clone** para gerar a prévia exportada. O efeito ocupa os quadros iniciais do vídeo. O áudio e a posição do restante da imagem seguem na mesma linha de tempo.
 
 O recorte automático usa a cor da palma e a região em volta dos dois pontos. Prefira mãos bem separadas do rosto e de objetos da mesma cor. Se uma mão estiver encoberta, prepare a arte com a mão visível antes de marcá-la.
+
+## Capa de Disco Pop-up e Virada de Cenário
+
+- **Capa de Disco Pop-up** ocupa o começo da timeline. Selecione o frame mestre e preencha banda e faixa. A capa abre pela lombada, os recortes se erguem e a câmera aproxima. No piloto de 6 s, o frame mestre aprovado dos Beatles usa quatro recortes calibrados. Com outras artes, o conjunto sobe como um único painel impresso.
+- **Virada de Cenário** ocupa de 1 a 3 s em um ponto intermediário. Posicione a janela ao redor de um corte entre planos. A cortina sanfonada fecha no ataque musical escolhido e abre sobre o plano que já está montado do outro lado da janela.
+
+Os dois blocos podem coexistir em intervalos separados. A batida manual é medida a partir do início de cada bloco. **Refazer clone** compõe os efeitos em uma única codificação de vídeo e mantém a faixa de áudio da montagem.
+
+![Quadros do teste da capa e da virada dos Beatles](beatles-capa-e-virada.jpg)
 
 ## Versão com seis mãos articuladas
 

@@ -35,45 +35,77 @@ def pull_window(cut_frame):
     return boundary + approach, high
 
 
+def effect_window(frames, variant):
+    if variant == "virada":
+        return max(3, round(frames * .30)), min(frames - 4, round(frames * .72))
+    if variant == "capa_disco":
+        return round(frames * .48), round(frames * .83)
+    return pull_window(frames)
+
+
 def validate_opening(t0, t1, param, edl):
     fps = edl.get("fps", 24)
-    if (type(fps) not in (int, float) or not math.isfinite(fps) or fps <= 0
-            or type(t0) is not int or type(t1) is not int or t0 != 0
-            or not 3 <= t1 / fps <= 12 or t1 >= edl["duracao_quadros"]):
-        raise ValueError("Mundo de Papel começa no quadro zero, dura de 3 a 12 s e precisa deixar espaço para o clipe.")
     if not isinstance(param, dict):
-        raise ValueError("Configuração de abertura inválida.")
+        raise ValueError("Configuração de efeito inválida.")
+    variant = param.get("variante", "aba")
+    if variant not in ("aba", "capa_disco", "virada"):
+        raise ValueError("Efeito de papel desconhecido.")
+    if (type(fps) not in (int, float) or not math.isfinite(fps) or fps <= 0
+            or type(t0) is not int or type(t1) is not int
+            or not 0 <= t0 < t1 < edl["duracao_quadros"]):
+        raise ValueError("Escolha um intervalo dentro do clipe e deixe espaço após o efeito.")
+    duration = (t1 - t0) / fps
+    if variant == "virada":
+        if t0 == 0 or not 1 <= duration <= 3:
+            raise ValueError("A virada deve ficar no meio do clipe e durar entre 1 e 3 s.")
+    elif t0 != 0 or not 3 <= duration <= 12:
+        raise ValueError("A abertura começa no quadro zero e dura entre 3 e 12 s.")
     art, hands, beat = param.get("arte"), param.get("maos"), param.get("batida")
-    if not isinstance(art, str) or not 0 < len(art) <= 512 or Path(art).suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
+    if variant != "virada" and (
+        not isinstance(art, str) or not 0 < len(art) <= 512 or Path(art).suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}
+    ):
         raise ValueError("Escolha uma imagem de Frame Mestre aprovada.")
-    if not isinstance(hands, list) or not 1 <= len(hands) <= 16:
-        raise ValueError("Marque de 1 a 16 mãos no Frame Mestre.")
-    for hand in hands:
-        if (not isinstance(hand, list) or len(hand) != 4 or
-            not all(type(point) in (float, int) and 0 <= point <= 1 for point in hand) or
-            math.hypot(hand[2] - hand[0], hand[3] - hand[1]) < .007):
-            raise ValueError("Cada mão precisa de dois pontos distintos dentro da imagem.")
+    if variant == "aba":
+        if not isinstance(hands, list) or not 1 <= len(hands) <= 16:
+            raise ValueError("Marque de 1 a 16 mãos no Frame Mestre.")
+        for hand in hands:
+            if (not isinstance(hand, list) or len(hand) != 4 or
+                not all(type(point) in (float, int) and 0 <= point <= 1 for point in hand) or
+                math.hypot(hand[2] - hand[0], hand[3] - hand[1]) < .007):
+                raise ValueError("Cada mão precisa de dois pontos distintos dentro da imagem.")
+    if variant == "capa_disco" and (
+        not isinstance(param.get("banda"), str) or not 0 < len(param["banda"].strip()) <= 60
+        or not isinstance(param.get("faixa"), str) or len(param["faixa"]) > 80
+    ):
+        raise ValueError("Informe a banda (até 60 caracteres) e a faixa (até 80).")
     if beat is not None:
-        low, high = pull_window(opening_frames(t1, fps))
+        low, high = effect_window(opening_frames(t1 - t0, fps), variant)
         if (type(beat) not in (float, int) or not math.isfinite(beat)
                 or not low <= round(beat * FPS) <= high):
             raise ValueError(f"Marque a batida manual entre {low / FPS:.2f} e {high / FPS:.2f} s.")
 
 
+def paper_effects(edl):
+    return [cue for track in (edl or {}).get("trilhas", []) if track.get("id") == "performance"
+            for cue in track.get("itens", []) if cue.get("tipo") == "mundo_de_papel" and not cue.get("oculto")]
+
+
 def timeline_opening(edl):
-    return next((cue for track in (edl or {}).get("trilhas", []) if track.get("id") == "performance"
-                 for cue in track.get("itens", []) if cue.get("tipo") == "mundo_de_papel" and not cue.get("oculto")), None)
+    return next((cue for cue in paper_effects(edl) if cue["t0"] == 0), None)
 
 
-def select_pull(audio, cut_frame, manual=None):
-    low, high = pull_window(cut_frame)
+def select_pull(audio, cut_frame, manual=None, *, start=0, variant="aba"):
+    low, high = effect_window(cut_frame, variant)
     if manual is not None:
         return round(manual * FPS)
-    samples = decode_audio(audio, cut_frame / FPS)
-    attacks = [cue for cue in analyze_samples(samples, 16000, FPS, "grupo")
-               if cue["param"].get("instrumento") == "bumbo" and low <= cue["t0"] <= high]
+    samples = decode_audio(audio, cut_frame / FPS, start=start)
+    window = [cue for cue in analyze_samples(samples, 16000, FPS, "grupo") if low <= cue["t0"] <= high]
+    attacks = [cue for cue in window if cue["param"].get("instrumento") == "bumbo"]
     if not attacks:
-        raise ValueError("Nenhuma batida grave detectada durante o puxão. Ajuste a duração ou marque a batida manual.")
+        if variant == "virada":
+            attacks = window
+        if not attacks:
+            raise ValueError("Nenhuma batida detectada na janela do efeito. Ajuste a duração ou marque a batida manual.")
     return max(attacks, key=lambda cue: cue["param"]["intensidade"])["t0"]
 
 
@@ -101,6 +133,14 @@ def paper_panel(canvas, texture, corners, lighting=1):
     matrix = cv2.getPerspectiveTransform(
         np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]]), local
     )
+    if texture.shape[2] == 4:
+        # Warp premultiplied color so transparent borders don't inherit background pixels.
+        alpha = texture[..., 3:4].astype(np.float32) / 255
+        premult = np.dstack((texture[..., :3] * alpha, alpha))
+        warped = cv2.warpPerspective(premult, matrix, (x1 - x0, y1 - y0))
+        target = canvas[y0:y1, x0:x1]
+        target[:] = np.clip(warped[..., :3] * lighting + target * (1 - warped[..., 3:4]), 0, 255)
+        return
     warped = cv2.warpPerspective(texture, matrix, (x1 - x0, y1 - y0), borderMode=cv2.BORDER_REPLICATE)
     if lighting != 1:
         warped = cv2.convertScaleAbs(warped, alpha=lighting)
@@ -199,6 +239,10 @@ def render(output, cut_frame, table_path, hand_path, art_path, final_art_path,
         grip = PaperFlap.from_points(master, points)
     art = cv2.resize(master, SIZE, interpolation=cv2.INTER_CUBIC)
     final_art = cv2.resize(read_image(final_art_path), SIZE, interpolation=cv2.INTER_CUBIC)
+    encode_frames(output, cut_frame, lambda n: render_frame(n, cut_frame, table, hand, art, final_art, grip, pull_frame))
+
+
+def encode_frames(output, frame_count, render_one):
     command = [
         "ffmpeg", "-v", "error", "-nostdin", "-n", "-f", "rawvideo", "-pix_fmt", "bgr24",
         "-video_size", f"{WIDTH}x{HEIGHT}", "-framerate", str(FPS), "-i", "-",
@@ -207,45 +251,97 @@ def render(output, cut_frame, table_path, hand_path, art_path, final_art_path,
     ]
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
         try:
-            for n in range(cut_frame):
-                image = render_frame(n, cut_frame, table, hand, art, final_art, grip, pull_frame)
-                encoder.stdin.write(image.tobytes())
+            for n in range(frame_count):
+                encoder.stdin.write(render_one(n).tobytes())
         finally:
             encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError("FFmpeg could not encode the opening")
 
 
-def apply_opening(video, temporary, art, cue, edl):
-    validate_opening(cue["t0"], cue["t1"], cue["param"], edl)
+def preview_frame(video, time):
+    data = subprocess.run(
+        ["ffmpeg", "-v", "error", "-ss", f"{time:.12f}", "-i", str(video),
+         "-frames:v", "1", "-vf", f"scale={WIDTH}:{HEIGHT}", "-f", "image2pipe", "-c:v", "png", "-"],
+        capture_output=True, check=True, timeout=20,
+    ).stdout
+    image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR) if data else None
+    if image is None:
+        raise ValueError("Quadro do clipe indisponível para a virada.")
+    return image
+
+
+def render_effect(video, intro, art, cue, start, end, frames):
+    param = cue["param"]
+    variant = param.get("variante", "aba")
+    pull = select_pull(video, frames, param.get("batida"), start=start, variant=variant)
+    if variant == "aba":
+        render(intro, frames, HERE / "mesa.png", HERE / "mao.png", art, art,
+               pull_frame=pull, points=param["maos"])
+    else:
+        from paper_scenes import cover_scene, turn_scene
+        if variant == "virada":
+            render_one = turn_scene(preview_frame(video, start), preview_frame(video, end), pull, frames)
+        else:
+            master = read_image(art)
+            if abs(master.shape[1] / master.shape[0] - 9 / 16) > .012:
+                raise ValueError("A capa exige um Frame Mestre vertical 9:16.")
+            reference = HERE.parent.parent / "gallery" / "07_frame_mestre_vertical_9x16_beatles.jpg"
+            calibrated = reference.is_file() and np.array_equal(master, read_image(reference))
+            render_one = cover_scene(cv2.resize(master, SIZE), cv2.resize(read_image(HERE / "mesa.png"), SIZE),
+                                     param["banda"], param["faixa"], pull, frames, calibrated,
+                                     preview_frame(video, end))
+        encode_frames(intro, frames, render_one)
+    return start + pull / FPS
+
+
+def apply_paper_effects(video, temporary, effects, edl):
+    if not effects:
+        return []
     probe = json.loads(subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "stream=width,height,codec_type,duration:format=duration",
          "-of", "json", str(video)], capture_output=True, check=True, timeout=15,
     ).stdout)
     stream = next((item for item in probe["streams"] if item["codec_type"] == "video"), {})
     width, height = stream.get("width", 0), stream.get("height", 0)
-    fps = edl.get("fps", 24)
-    end = cue["t1"] / fps
-    frames = opening_frames(cue["t1"], fps)
-    if width * 16 != height * 9 or not width or float(stream.get("duration", probe["format"]["duration"])) <= end:
-        raise ValueError("Mundo de Papel exige um vídeo vertical 9:16 mais longo que a abertura.")
+    if not width or width * 16 != height * 9:
+        raise ValueError("Os efeitos de papel exigem um clipe vertical 9:16.")
     if not any(item["codec_type"] == "audio" for item in probe["streams"]):
-        raise ValueError("Selecione uma música para sincronizar Mundo de Papel.")
-    param = cue["param"]
-    pull = select_pull(video, frames, param.get("batida"))
-    intro, mixed = temporary / "mundo-abertura.mp4", temporary / "mundo-montado.mp4"
-    render(intro, frames, HERE / "mesa.png", HERE / "mao.png", art, art,
-           pull_frame=pull, points=param["maos"])
+        raise ValueError("Selecione uma música para sincronizar os efeitos de papel.")
+    fps = edl.get("fps", 24)
+    duration = float(stream.get("duration", probe["format"]["duration"]))
+    inputs, filters, beats = [], [], []
+    source = "0:v"
+    for index, (cue, art) in enumerate(effects, 1):
+        validate_opening(cue["t0"], cue["t1"], cue["param"], edl)
+        start, end = cue["t0"] / fps, cue["t1"] / fps
+        if end >= duration:
+            raise ValueError("O efeito precisa terminar antes do fim do vídeo renderizado.")
+        intro = temporary / f"mundo-{index}.mp4"
+        frames = opening_frames(cue["t1"] - cue["t0"], fps)
+        beats.append(render_effect(video, intro, art, cue, start, end, frames))
+        inputs.extend(["-i", str(intro)])
+        filters.extend([
+            f"[{index}:v]scale={width}:{height},setsar=1,tpad=stop=1:stop_mode=clone,"
+            f"settb=AVTB,setpts=PTS+{start:.12f}/TB[effect{index}]",
+            f"[{source}][effect{index}]overlay=eof_action=pass:repeatlast=0:"
+            f"enable='gte(t,{start:.12f})*lt(t,{end:.12f})'[video{index}]",
+        ])
+        source = f"video{index}"
+    mixed = temporary / "mundo-montado.mp4"
     subprocess.run(
-        ["ffmpeg", "-v", "error", "-nostdin", "-n", "-i", str(video), "-i", str(intro),
-         "-filter_complex", f"[1:v]scale={width}:{height},setsar=1,tpad=stop=1:stop_mode=clone[intro];"
-                            f"[0:v][intro]overlay=eof_action=pass:repeatlast=0:enable='lt(t,{end:.12f})'[video]",
-         "-map", "[video]", "-map", "0:a:0", "-c:v", "libx264", "-preset", "veryfast",
+        ["ffmpeg", "-v", "error", "-nostdin", "-n", "-i", str(video), *inputs,
+         "-filter_complex", ";".join(filters),
+         "-map", f"[{source}]", "-map", "0:a:0", "-c:v", "libx264", "-preset", "veryfast",
          "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", str(mixed)],
         check=True, timeout=1800,
     )
     mixed.replace(video)
-    return pull / FPS
+    return beats
+
+
+def apply_opening(video, temporary, art, cue, edl):
+    return apply_paper_effects(video, temporary, [(cue, art)], edl)[0]
 
 
 def main():

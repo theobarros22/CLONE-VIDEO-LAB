@@ -72,7 +72,7 @@ if VOLLARE_ROOT.is_dir():
 
 from animate_marionette_9x16 import render_marionette_video_9x16  # noqa: E402
 from auto_performance import analyze_samples, decode_audio, phonetic_cues, separate_vocals  # noqa: E402
-from paper_world import apply_opening, timeline_opening, validate_opening  # noqa: E402
+from paper_world import apply_paper_effects, paper_effects, validate_opening  # noqa: E402
 from timeline_export import timeline_to_breakdown, timeline_to_srt  # noqa: E402
 from photo_to_papercraft import photo_to_papercraft  # noqa: E402
 from render_papercraft_mp4 import find_headless_browser, render_video  # noqa: E402
@@ -872,16 +872,19 @@ def build_vollare_edl_from_blueprint(bp_id: str, title: str, lyrics_raw: str) ->
                 edl, _ = VOLLARE_EDL.regenerar(atual, edl)
         except Exception:
             pass
-        opening = timeline_opening(atual) if isinstance(atual, dict) else None
-        if opening and not timeline_opening(edl):
-            opening = copy.deepcopy(opening)
-            opening["t1"] = round(opening["t1"] * edl["fps"] / atual.get("fps", 24))
-            validate_opening(opening["t0"], opening["t1"], opening["param"], edl)
+        kept_ids = {cue["id"] for cue in paper_effects(edl)}
+        for effect in paper_effects(atual if isinstance(atual, dict) else None):
+            if effect["id"] in kept_ids:
+                continue
+            effect = copy.deepcopy(effect)
+            for boundary in ("t0", "t1"):
+                effect[boundary] = round(effect[boundary] * edl["fps"] / atual.get("fps", 24))
+            validate_paper_slot(effect["t0"], effect["t1"], effect["param"], edl)
             track = next((t for t in edl["trilhas"] if t["id"] == "performance"), None)
             if track is None:
                 track = {"id": "performance", "itens": []}
                 edl["trilhas"].append(track)
-            track["itens"].append(opening)
+            track["itens"].append(effect)
     out_path.write_text(json.dumps(edl, ensure_ascii=False, indent=2), encoding="utf-8")
     return out_path, edl
 
@@ -926,9 +929,7 @@ def _fallback_aplicar(edl: dict, ops: list[dict], pedido: str = "") -> tuple[dic
                 if not valid_impact_target(param):
                     raise ValueError("Instrumento e personagem não possuem articulação compatível.")
             elif kind == "mundo_de_papel":
-                if any(item["tipo"] == kind for item in track["itens"]):
-                    raise ValueError("Já existe uma abertura Mundo de Papel nesta timeline.")
-                validate_opening(t0, t1, param, novo)
+                validate_paper_slot(t0, t1, param, novo)
             else:
                 raise ValueError("Tipo de cue inválido.")
             cue = {"id": f'cue_{uuid.uuid4().hex[:16]}', "tipo": kind, "t0": t0, "t1": t1, "param": {**param, "manual": True}, "origem": "humano", "travado": False, "oculto": False}
@@ -957,10 +958,10 @@ def _fallback_aplicar(edl: dict, ops: list[dict], pedido: str = "") -> tuple[dic
             it["param"]["texto"] = txt
         elif k == "ajustar_param":
             it["param"].update(op.get("param") or {})
-            if it.get("tipo") == "mundo_de_papel" and "t1" in op:
-                if type(op["t1"]) is not int:
-                    raise ValueError("O fim da abertura deve ser um quadro inteiro.")
-                it["t1"] = op["t1"]
+            if it.get("tipo") == "mundo_de_papel":
+                for boundary in ("t0", "t1"):
+                    if boundary in op:
+                        it[boundary] = op[boundary]
         elif k == "redimensionar":
             t0 = int(round(float(op.get("t0", it["t0"]))))
             t1 = int(round(float(op.get("t1", it["t1"]))))
@@ -984,12 +985,23 @@ def _fallback_aplicar(edl: dict, ops: list[dict], pedido: str = "") -> tuple[dic
             if it.get("tipo") == "impacto" and not valid_impact_target(param):
                 raise ValueError("Instrumento e personagem não possuem articulação compatível.")
             if it.get("tipo") == "mundo_de_papel":
-                validate_opening(it["t0"], it["t1"], param, novo)
+                validate_paper_slot(it["t0"], it["t1"], param, novo, it["id"])
             it["param"]["manual"] = True
         it["origem"] = "humano"
         log.append({"op": k, "alvo": alvo, "autor": "humano", "pedido": pedido, "antes": antes, "trilha": found_tr, "indice": found_idx})
     novo["historico"] = edl.get("historico", []) + [{k: v for k, v in entry.items() if k != "antes"} for entry in log]
     return novo, log
+
+
+def validate_paper_slot(t0, t1, param, edl, ignore=None):
+    validate_opening(t0, t1, param, edl)
+    for cue in paper_effects(edl):
+        if cue["id"] == ignore:
+            continue
+        if (t0 == 0) == (cue["t0"] == 0):
+            raise ValueError("Já existe um efeito desse tipo nesta timeline.")
+        if t0 < cue["t1"] and cue["t0"] < t1:
+            raise ValueError("Os efeitos de papel precisam de intervalos separados.")
 
 
 def _fallback_desfazer(edl: dict, log: list[dict]) -> dict:
@@ -1169,14 +1181,16 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
         motor_name = spec.get("motor") or "papercraft_cdp"
         validate_paper_engine(motor_name)
         validate_targeted_motion(motor_name, spec.get("timeline"))
-        opening = timeline_opening(spec.get("timeline"))
-        opening_art = None
-        if opening:
-            validate_opening(opening["t0"], opening["t1"], opening["param"], spec["timeline"])
-            opening_art = resolve_media_rel(opening["param"]["arte"])
-            art_roots = ((WS_ROOT / "assets").resolve(), PAPERCRAFT_LIB.resolve())
-            if opening_art is None or not any(opening_art.is_relative_to(root) for root in art_roots):
-                raise ValueError("Selecione um Frame Mestre disponível no Media Pool ou na biblioteca Papercraft.")
+        effects = []
+        for effect in sorted(paper_effects(spec.get("timeline")), key=lambda cue: cue["t0"]):
+            validate_paper_slot(effect["t0"], effect["t1"], effect["param"], spec["timeline"], effect["id"])
+            art = None
+            if effect["param"].get("variante") != "virada":
+                art = resolve_media_rel(effect["param"]["arte"])
+                art_roots = ((WS_ROOT / "assets").resolve(), PAPERCRAFT_LIB.resolve())
+                if art is None or not any(art.is_relative_to(root) for root in art_roots):
+                    raise ValueError("Selecione um Frame Mestre disponível no Media Pool ou na biblioteca Papercraft.")
+            effects.append((effect, art))
         src_video_rel = spec.get("source_video_rel") or ""
         bp_id = spec.get("blueprint") or ""
 
@@ -1350,9 +1364,9 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 timeline=spec.get("timeline"),
             )
 
-        if opening:
-            update_job(job_id, progress=73, detail="Mundo de Papel: sincronizando as mãos com a música...")
-            apply_opening(out_mp4, Path(render_dir.name), opening_art, opening, spec["timeline"])
+        if effects:
+            update_job(job_id, progress=73, detail="Sincronizando efeito de papel com a música...")
+            apply_paper_effects(out_mp4, Path(render_dir.name), effects, spec["timeline"])
 
         if wm_text and wm_pos != "off":
             update_job(job_id, progress=76, detail=f"Aplicando marca d'água '{wm_text}' ({wm_pos})...")

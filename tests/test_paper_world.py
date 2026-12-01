@@ -9,8 +9,9 @@ import cv2
 
 import studio_server as studio
 from studio_server import _fallback_aplicar, _fallback_desfazer
-from paper_world import apply_opening, opening_frames, timeline_opening, validate_opening
+from paper_world import apply_opening, apply_paper_effects, opening_frames, paper_effects, timeline_opening, validate_opening
 from paper_world_flap import PaperFlap
+from paper_scenes import group_layers
 
 
 class PaperWorldTest(unittest.TestCase):
@@ -42,6 +43,47 @@ class PaperWorldTest(unittest.TestCase):
         pulling = rig.render(46, 46, 53)
         for _, _, _, (x, y), _, _ in rig.hands:
             self.assertTrue((idle[y:y + 40, x - 10:x + 10] != pulling[y:y + 40, x - 10:x + 10]).any())
+
+    def test_record_cover_and_midclip_turn_share_the_effect_lane(self):
+        edl = {"fps": 24, "duracao_quadros": 360, "trilhas": [], "historico": []}
+        cover = {"op": "adicionar_cue", "tipo": "mundo_de_papel", "t0": 0, "t1": 144,
+                 "param": {"variante": "capa_disco", "arte": "assets/banda.jpg",
+                           "banda": "The Beatles", "faixa": "Don't Let Me Down"}}
+        turn = {"op": "adicionar_cue", "tipo": "mundo_de_papel", "t0": 246, "t1": 282,
+                "param": {"variante": "virada"}}
+        saved, _ = _fallback_aplicar(edl, [cover, turn])
+        self.assertEqual([cue["t0"] for cue in paper_effects(saved)], [0, 246])
+        with self.assertRaisesRegex(ValueError, "intervalos separados"):
+            _fallback_aplicar(edl, [cover, {**turn, "t0": 120, "t1": 168}])
+        with self.assertRaisesRegex(ValueError, "intervalos separados"):
+            _fallback_aplicar(saved, [{"op": "ajustar_param", "alvo": paper_effects(saved)[1]["id"],
+                                      "t0": 120, "t1": 168, "param": {}}])
+
+    def test_two_effects_render_to_one_file_with_identical_audio(self):
+        source = self.master.with_name("10_beatles_9x16_marionete_amostra_40s.mp4")
+        edl = {"fps": 24, "duracao_quadros": 360}
+        cover = {"t0": 0, "t1": 144, "param": {"variante": "capa_disco",
+                 "arte": "assets/beatles.jpg", "banda": "The Beatles", "faixa": "Don't Let Me Down"}}
+        turn = {"t0": 246, "t1": 282, "param": {"variante": "virada"}}
+        layers = group_layers(cv2.imread(str(self.master)), calibrated=True)
+        self.assertEqual(len(layers), 4)
+        self.assertTrue(all(cv2.countNonZero(image[..., 3]) > 1000 for image, *_ in layers))
+        with tempfile.TemporaryDirectory() as directory:
+            temp = Path(directory)
+            video = temp / "render.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-i", str(source), "-t", "15",
+                            "-map", "0:v:0", "-map", "0:a:0", "-c", "copy", str(video)], check=True)
+            def probe(path):
+                return json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                    "-show_entries", "stream=nb_frames", "-of", "json", str(path)]))["streams"][0]["nb_frames"]
+            def audio_hash(path):
+                return subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0",
+                                                "-c:a", "pcm_s16le", "-f", "hash", "-"])
+            expected = probe(video), audio_hash(video)
+            beats = apply_paper_effects(video, temp, [(cover, self.master), (turn, None)], edl)
+            self.assertEqual(beats, [52 / 12, 10.25 + 13 / 12])
+            self.assertEqual((probe(video), audio_hash(video)), expected)
+            subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(video), "-f", "null", "-"], check=True)
 
     def test_exporting_edl_preserves_saved_opening_without_external_engine(self):
         with tempfile.TemporaryDirectory() as directory:

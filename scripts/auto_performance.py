@@ -86,9 +86,9 @@ def phonetic_cues(voice: Path, duration: float, fps: int, singer: str) -> list[d
     return cues
 
 
-def decode_audio(path: Path, duration: float, sample_rate: int = 16000) -> np.ndarray:
+def decode_audio(path: Path, duration: float, sample_rate: int = 16000, *, start: float = 0) -> np.ndarray:
     result = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0",
+        ["ffmpeg", "-v", "error", "-ss", str(start), "-i", str(path), "-map", "0:a:0",
          "-t", str(duration), "-ac", "1", "-ar", str(sample_rate), "-f", "f32le", "-"],
         capture_output=True, check=True, timeout=120,
     )
