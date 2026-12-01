@@ -7,6 +7,10 @@ import cv2
 import numpy as np
 
 
+def _finite_number(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and np.isfinite(value)
+
+
 def validate_rig(rig: dict) -> dict:
     width, height = rig.get("width"), rig.get("height")
     if type(width) is not int or type(height) is not int or width <= 0 or height <= 0:
@@ -25,12 +29,67 @@ def validate_rig(rig: dict) -> dict:
         x, y, w, h = box
         if x < 0 or y < 0 or w < 1 or h < 1 or x + w > width or y + h > height:
             raise ValueError("Mouth box outside frame")
+        joints = character.get("joints", [])
+        if not isinstance(joints, list):
+            raise ValueError("Character joints must be a list")
+        joint_ids = set()
+        for joint in joints:
+            if not isinstance(joint, dict):
+                raise ValueError("Invalid joint")
+            joint_id, pivot, angle_range = joint.get("id"), joint.get("pivot"), joint.get("range")
+            if not isinstance(joint_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", joint_id) or joint_id in joint_ids:
+                raise ValueError("Invalid or duplicate joint id")
+            joint_ids.add(joint_id)
+            if not isinstance(pivot, list) or len(pivot) != 2 or not all(_finite_number(value) for value in pivot):
+                raise ValueError("Invalid joint pivot")
+            if not (0 <= pivot[0] < width and 0 <= pivot[1] < height):
+                raise ValueError("Joint pivot outside frame")
+            if not isinstance(angle_range, list) or len(angle_range) != 2 or not all(_finite_number(value) for value in angle_range):
+                raise ValueError("Invalid joint range")
+            if angle_range[0] > angle_range[1]:
+                raise ValueError("Invalid joint range")
     return rig
 
 
 def active_viseme(cues: list[dict], character: str, time: float) -> str:
     return next((cue["shape"] for cue in cues
                  if cue["id"] == character and cue["start"] <= time < cue["end"]), "X")
+
+
+def validate_joint_cues(rig: dict, cues: list[dict]) -> list[dict]:
+    """Reject ambiguous joint motion before it reaches the timeline renderer."""
+    validate_rig(rig)
+    if not isinstance(cues, list):
+        raise ValueError("Joint cues must be a list")
+    joints = {
+        (character["id"], joint["id"]): joint["range"]
+        for character in rig["characters"]
+        for joint in character.get("joints", [])
+    }
+    normalized = []
+    for cue in cues:
+        if not isinstance(cue, dict):
+            raise ValueError("Invalid joint cue")
+        character, joint = cue.get("id"), cue.get("joint")
+        start, end, angle = cue.get("start"), cue.get("end"), cue.get("angle")
+        if (character, joint) not in joints:
+            raise ValueError("Joint cue targets an undeclared joint")
+        if not all(_finite_number(value) for value in (start, end, angle)) or start >= end:
+            raise ValueError("Invalid joint cue timing")
+        low, high = joints[(character, joint)]
+        if not low <= angle <= high:
+            raise ValueError("Joint cue angle outside rig range")
+        normalized.append({"id": character, "joint": joint, "start": float(start), "end": float(end), "angle": float(angle)})
+    normalized.sort(key=lambda cue: (cue["id"], cue["joint"], cue["start"], cue["end"]))
+    for previous, current in zip(normalized, normalized[1:]):
+        if (previous["id"], previous["joint"]) == (current["id"], current["joint"]) and current["start"] + 1e-9 < previous["end"]:
+            raise ValueError("Overlapping joint cues are ambiguous")
+    return normalized
+
+
+def active_joint_angle(cues: list[dict], character: str, joint: str, time: float) -> float:
+    return next((float(cue["angle"]) for cue in cues
+                 if cue["id"] == character and cue["joint"] == joint and cue["start"] <= time < cue["end"]), 0.0)
 
 
 def prepare_mouths(image: np.ndarray, rig: dict) -> np.ndarray:
@@ -78,6 +137,37 @@ def composite_part(background: np.ndarray, part: np.ndarray, pivot: tuple[float,
         cover_alpha = cover[:, :, 3:4].astype(np.float32) / 255.0
         result = cover[:, :, :3].astype(np.float32) * cover_alpha + result * (1.0 - cover_alpha)
     return np.clip(result, 0, 255).astype(np.uint8)
+
+
+def render_joints(neutral: np.ndarray, rig: dict, joint_layers: dict[tuple[str, str], dict], cues: list[dict], time: float) -> np.ndarray:
+    """Composite declared rigid limbs using already validated timeline cues."""
+    validate_rig(rig)
+    if neutral.shape[:2] != (rig["height"], rig["width"]):
+        raise ValueError("Frame dimensions do not match rig")
+    declared = {
+        (character["id"], joint["id"]): joint
+        for character in rig["characters"]
+        for joint in character.get("joints", [])
+    }
+    if not isinstance(joint_layers, dict):
+        raise ValueError("Joint layers must be a mapping")
+    for key, layer in joint_layers.items():
+        if key not in declared or not isinstance(layer, dict) or "part" not in layer:
+            raise ValueError("Joint layer targets an undeclared joint")
+        part, cover = layer["part"], layer.get("cover")
+        if not isinstance(part, np.ndarray) or part.shape != (*neutral.shape[:2], 4):
+            raise ValueError("Joint part dimensions do not match rig")
+        if cover is not None and (not isinstance(cover, np.ndarray) or cover.shape != part.shape):
+            raise ValueError("Joint cover dimensions do not match rig")
+    frame = neutral.copy()
+    for character in rig["characters"]:
+        for joint in character.get("joints", []):
+            key = (character["id"], joint["id"])
+            layer = joint_layers.get(key)
+            if layer is not None:
+                frame = composite_part(frame, layer["part"], tuple(joint["pivot"]),
+                                       active_joint_angle(cues, *key, time), layer.get("cover"))
+    return frame
 
 
 def render_blinks(image: np.ndarray, eyes: dict[str, list[list[int]]], selected: list[str]) -> np.ndarray:

@@ -1,8 +1,20 @@
 import unittest
+import json
+from pathlib import Path
 
 import numpy as np
 
-from scripts.generic_paper_rig import validate_rig, active_viseme, prepare_mouths, render_mouths, composite_part, render_blinks
+from scripts.generic_paper_rig import (
+    active_joint_angle,
+    active_viseme,
+    composite_part,
+    prepare_mouths,
+    render_blinks,
+    render_joints,
+    render_mouths,
+    validate_joint_cues,
+    validate_rig,
+)
 
 
 class GenericPaperRigTest(unittest.TestCase):
@@ -22,6 +34,96 @@ class GenericPaperRigTest(unittest.TestCase):
         rig["characters"][1] = {"id": "two", "mouth": [99, 199, 3, 4]}
         with self.assertRaises(ValueError):
             validate_rig(rig)
+
+    def test_each_character_can_declare_independent_rigid_joints(self):
+        rig = {
+            "width": 100,
+            "height": 200,
+            "characters": [{
+                "id": f"member_{index}",
+                "mouth": [10 + index, 20, 3, 4],
+                "joints": [
+                    {"id": "forearm_right", "pivot": [20 + index, 40], "range": [-4, 4]},
+                    {"id": "heel_left", "pivot": [30 + index, 160], "range": [-4, 0]},
+                ],
+            } for index in range(6)],
+        }
+        self.assertEqual(len(validate_rig(rig)["characters"][5]["joints"]), 2)
+
+    def test_joint_validation_rejects_duplicate_and_outside_pivots(self):
+        rig = {"width": 100, "height": 200, "characters": [{
+            "id": "member", "mouth": [5, 5, 3, 4],
+            "joints": [
+                {"id": "forearm", "pivot": [20, 40], "range": [-4, 4]},
+                {"id": "forearm", "pivot": [30, 40], "range": [-4, 4]},
+            ],
+        }]}
+        with self.assertRaises(ValueError):
+            validate_rig(rig)
+        rig["characters"][0]["joints"][1] = {"id": "heel", "pivot": [101, 40], "range": [-4, 4]}
+        with self.assertRaises(ValueError):
+            validate_rig(rig)
+
+    def test_joint_cues_are_scoped_to_character_and_declared_joint_range(self):
+        rig = validate_rig({"width": 100, "height": 200, "characters": [{
+            "id": "a", "mouth": [5, 5, 3, 4],
+            "joints": [{"id": "forearm", "pivot": [20, 40], "range": [-4, 4]}],
+        }, {
+            "id": "b", "mouth": [10, 5, 3, 4],
+            "joints": [{"id": "forearm", "pivot": [60, 40], "range": [-4, 4]}],
+        }]})
+        cues = validate_joint_cues(rig, [
+            {"id": "a", "joint": "forearm", "start": 0, "end": 1, "angle": -4},
+            {"id": "b", "joint": "forearm", "start": 0, "end": 1, "angle": 4},
+        ])
+        self.assertEqual(active_joint_angle(cues, "a", "forearm", .5), -4.0)
+        self.assertEqual(active_joint_angle(cues, "b", "forearm", .5), 4.0)
+        self.assertEqual(active_joint_angle(cues, "a", "forearm", 1), 0.0)
+        with self.assertRaises(ValueError):
+            validate_joint_cues(rig, [{"id": "a", "joint": "unknown", "start": 0, "end": 1, "angle": 0}])
+        with self.assertRaises(ValueError):
+            validate_joint_cues(rig, [{"id": "a", "joint": "forearm", "start": 0, "end": 1, "angle": 5}])
+
+    def test_adjacent_12_fps_joint_cues_are_not_float_overlaps(self):
+        rig = validate_rig({"width": 100, "height": 200, "characters": [{
+            "id": "a", "mouth": [5, 5, 3, 4],
+            "joints": [{"id": "forearm", "pivot": [20, 40], "range": [-4, 4]}],
+        }]})
+        cues = [{"id": "a", "joint": "forearm", "start": frame / 12,
+                 "end": frame / 12 + 1 / 12, "angle": 0} for frame in range(60)]
+        self.assertEqual(len(validate_joint_cues(rig, cues)), 60)
+
+    def test_six_member_joint_layout_declares_arms_and_heels_for_each_member(self):
+        root = Path(__file__).resolve().parents[1]
+        rig = json.loads((root / "docs" / "examples" / "enhypen" / "rig-joints-v1.json").read_text(encoding="utf8"))
+        validate_rig(rig)
+        self.assertEqual(len(rig["characters"]), 6)
+        for character in rig["characters"]:
+            self.assertEqual(
+                {joint["id"] for joint in character["joints"]},
+                {"forearm_left", "forearm_right", "heel_left", "heel_right"},
+            )
+
+    def test_joint_renderer_uses_the_timeline_angle_for_only_the_target_joint(self):
+        rig = validate_rig({"width": 30, "height": 30, "characters": [{
+            "id": "a", "mouth": [1, 1, 2, 2],
+            "joints": [{"id": "forearm", "pivot": [10, 10], "range": [-90, 90]}],
+        }, {
+            "id": "b", "mouth": [20, 1, 2, 2],
+            "joints": [{"id": "forearm", "pivot": [20, 10], "range": [-90, 90]}],
+        }]})
+        a_part = np.zeros((30, 30, 4), dtype=np.uint8)
+        a_part[10, 15] = (0, 0, 255, 255)
+        b_part = np.zeros((30, 30, 4), dtype=np.uint8)
+        b_part[10, 25] = (0, 255, 0, 255)
+        cues = validate_joint_cues(rig, [{"id": "a", "joint": "forearm", "start": 0, "end": 1, "angle": 90}])
+        frame = render_joints(np.zeros((30, 30, 3), dtype=np.uint8), rig, {
+            ("a", "forearm"): {"part": a_part},
+            ("b", "forearm"): {"part": b_part},
+        }, cues, .5)
+        self.assertGreater(int(frame[5, 10, 2]), 200)
+        self.assertGreater(int(frame[10, 25, 1]), 200)
+        self.assertEqual(int(frame[10, 15, 2]), 0)
 
     def test_character_cues_are_independent(self):
         cues = [{"id": "a", "start": 0.0, "end": 1.0, "shape": "C"},

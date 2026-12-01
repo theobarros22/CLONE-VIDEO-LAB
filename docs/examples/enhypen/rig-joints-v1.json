@@ -1,0 +1,43 @@
+{
+  "width": 941,
+  "height": 1672,
+  "calibrationState": "layout_review_required",
+  "characters": [
+    {"id": "integrante_1", "mouth": [128, 592, 25, 27], "joints": [
+      {"id": "forearm_left", "pivot": [78, 703], "range": [-4, 4]},
+      {"id": "forearm_right", "pivot": [202, 652], "range": [-4, 4]},
+      {"id": "heel_left", "pivot": [35, 1224], "range": [-4, 0]},
+      {"id": "heel_right", "pivot": [146, 1197], "range": [-4, 0]}
+    ]},
+    {"id": "integrante_2", "mouth": [374, 438, 25, 26], "joints": [
+      {"id": "forearm_left", "pivot": [303, 514], "range": [-4, 4]},
+      {"id": "forearm_right", "pivot": [405, 545], "range": [-4, 4]},
+      {"id": "heel_left", "pivot": [398, 932], "range": [-4, 0]},
+      {"id": "heel_right", "pivot": [507, 915], "range": [-4, 0]}
+    ]},
+    {"id": "integrante_3", "mouth": [609, 483, 27, 22], "joints": [
+      {"id": "forearm_left", "pivot": [637, 616], "range": [-4, 4]},
+      {"id": "forearm_right", "pivot": [748, 505], "range": [-4, 4]},
+      {"id": "heel_left", "pivot": [615, 1184], "range": [-4, 0]},
+      {"id": "heel_right", "pivot": [744, 1128], "range": [-4, 0]}
+    ]},
+    {"id": "integrante_4", "mouth": [793, 691, 27, 27], "joints": [
+      {"id": "forearm_left", "pivot": [751, 796], "range": [-4, 4]},
+      {"id": "forearm_right", "pivot": [869, 783], "range": [-4, 4]},
+      {"id": "heel_left", "pivot": [757, 1307], "range": [-4, 0]},
+      {"id": "heel_right", "pivot": [900, 1397], "range": [-4, 0]}
+    ]},
+    {"id": "integrante_5", "mouth": [284, 788, 26, 25], "joints": [
+      {"id": "forearm_left", "pivot": [214, 871], "range": [-4, 4]},
+      {"id": "forearm_right", "pivot": [338, 889], "range": [-4, 4]},
+      {"id": "heel_left", "pivot": [111, 1398], "range": [-4, 0]},
+      {"id": "heel_right", "pivot": [333, 1290], "range": [-4, 0]}
+    ]},
+    {"id": "integrante_6", "mouth": [538, 832, 28, 29], "joints": [
+      {"id": "forearm_left", "pivot": [480, 920], "range": [-4, 4]},
+      {"id": "forearm_right", "pivot": [607, 886], "range": [-4, 4]},
+      {"id": "heel_left", "pivot": [338, 1540], "range": [-4, 0]},
+      {"id": "heel_right", "pivot": [637, 1453], "range": [-4, 0]}
+    ]}
+  ]
+}
