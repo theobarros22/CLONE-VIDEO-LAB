@@ -39,6 +39,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 
+# FFmpeg 9 pode produzir NaN no loudnorm de uma faixa completamente silenciosa.
+MARIONETTE_LOUDNORM_FILTER = (
+    r"loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,"
+    r"aeval=if(isnan(val(ch))+isinf(val(ch))\,0\,val(ch)):channel_layout=same"
+)
+
+
 # ---------------------------------------------------------------------------
 # Rig sub-pixel calibrado sobre `beatles_9x16_banda_de_papel_master.jpg` (768 x 1376)
 # ---------------------------------------------------------------------------
@@ -538,7 +545,8 @@ def draw_marionette_strumming_arm(canvas: np.ndarray, name: str, angle_deg: floa
     skin_bgr = spec["skin_bgr"]
 
     # Micro-jitter de mão do animador (`jit` 0.35px do Papermorph)
-    angle_j = angle_deg + pm_jit(step12, hash(name) & 0xFF) * 0.65
+    actor_seed = ("paul", "george", "john").index(name)
+    angle_j = angle_deg + pm_jit(step12, actor_seed) * 0.65
     rad = math.radians(angle_j)
     ca, sa = math.cos(rad), math.sin(rad)
 
@@ -722,6 +730,8 @@ def draw_hanging_banners_1080x1920(
     lyric_text: str,
     step12: int,
     show_banners: bool = True,
+    *,
+    show_plaque: bool = True,
 ) -> np.ndarray:
     """Desenha a placa superior do álbum + cartão pendurado de letra no espaço nobre do 9:16."""
     if not show_banners:
@@ -730,28 +740,26 @@ def draw_hanging_banners_1080x1920(
     pil = Image.fromarray(cv2.cvtColor(hd_bgr, cv2.COLOR_BGR2RGB))
     dr = ImageDraw.Draw(pil, "RGBA")
 
-    # 1. Placa Superior (Foto Real quadrada à esquerda + Título + The Beatles + 2 pinos de latão `tack` visíveis!)
-    pw, ph = 650, 112
-    px0, py0 = (1080 - pw) // 2, 74
-    pin_l, pin_r = px0 + 132, px0 + pw - 52
-    dr.line([(pin_l, 0), (pin_l, py0)], fill=(32, 28, 24, 190), width=3)
-    dr.line([(pin_r, 0), (pin_r, py0)], fill=(32, 28, 24, 190), width=3)
-    dr.rectangle([px0 + 6, py0 + 8, px0 + pw + 6, py0 + ph + 8], fill=(16, 14, 12, 115))
-    dr.rectangle([px0, py0, px0 + pw, py0 + ph], fill=(224, 220, 210, 255))
-    dr.rectangle([px0, py0, px0 + pw, py0 + 8], fill=(158, 42, 40, 255))
+    if show_plaque:
+        pw, ph = 650, 112
+        px0, py0 = (1080 - pw) // 2, 74
+        pin_l, pin_r = px0 + 132, px0 + pw - 52
+        dr.line([(pin_l, 0), (pin_l, py0)], fill=(32, 28, 24, 190), width=3)
+        dr.line([(pin_r, 0), (pin_r, py0)], fill=(32, 28, 24, 190), width=3)
+        dr.rectangle([px0 + 6, py0 + 8, px0 + pw + 6, py0 + ph + 8], fill=(16, 14, 12, 115))
+        dr.rectangle([px0, py0, px0 + pw, py0 + ph], fill=(224, 220, 210, 255))
+        dr.rectangle([px0, py0, px0 + pw, py0 + 8], fill=(158, 42, 40, 255))
 
-    for tx_pin in (pin_l, pin_r):
-        ty_pin = py0 + 17
-        dr.ellipse([tx_pin - 6, ty_pin - 6, tx_pin + 6, ty_pin + 6], fill=(202, 162, 76, 255), outline=(125, 95, 34, 255), width=2)
+        for pin_x in (pin_l, pin_r):
+            pin_y = py0 + 17
+            dr.ellipse([pin_x - 6, pin_y - 6, pin_x + 6, pin_y + 6], fill=(202, 162, 76, 255), outline=(125, 95, 34, 255), width=2)
 
-    if banner_assets["badge"] is not None:
-        pil.paste(banner_assets["badge"], (px0 + 16, py0 + 14))
-        tx = px0 + 122
-    else:
-        tx = px0 + 28
-
-    dr.text((tx, py0 + 16), "Don't Let Me Down", fill=(20, 18, 16, 255), font=banner_assets["f_title"])
-    dr.text((tx, py0 + 62), "The Beatles · Banda de Papel", fill=(68, 63, 58, 255), font=banner_assets["f_sub"])
+        text_x = px0 + 28
+        if banner_assets["badge"] is not None:
+            pil.paste(banner_assets["badge"], (px0 + 16, py0 + 14))
+            text_x = px0 + 122
+        dr.text((text_x, py0 + 16), "Don't Let Me Down", fill=(20, 18, 16, 255), font=banner_assets["f_title"])
+        dr.text((text_x, py0 + 62), "The Beatles · Banda de Papel", fill=(68, 63, 58, 255), font=banner_assets["f_sub"])
 
     # 2. Cartão de Letra logo abaixo (com levíssimo balanço stop-motion 12fps)
     if lyric_text:
@@ -776,7 +784,7 @@ def analyze_audio_9x16(audio_path: Path, fps: int, duration_limit: float = 0.0) 
     cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(audio_path)]
     if duration_limit > 0:
         cmd += ["-t", f"{duration_limit:.3f}"]
-    cmd += ["-ac", "1", "-ar", str(sr), str(tmp_wav)]
+    cmd += ["-map", "0:a:0", "-ac", "1", "-ar", str(sr), str(tmp_wav)]
     subprocess.run(cmd, check=True)
 
     with wave.open(str(tmp_wav), "rb") as wf:
@@ -784,8 +792,7 @@ def analyze_audio_9x16(audio_path: Path, fps: int, duration_limit: float = 0.0) 
         samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
 
     total_frames = max(24, int(round((len(samples) / sr) * fps)))
-    hop = max(1, len(samples) // total_frames)
-    win_len = max(512, hop * 2)
+    win_len = 2 * max(256, round(sr / fps))
     hann = np.hanning(win_len).astype(np.float32)
     freqs = np.fft.rfftfreq(win_len, d=1.0 / sr)
 
@@ -797,10 +804,10 @@ def analyze_audio_9x16(audio_path: Path, fps: int, duration_limit: float = 0.0) 
     vocal_env = np.zeros(total_frames, dtype=np.float32)
     hat_env = np.zeros(total_frames, dtype=np.float32)
 
+    padded = np.pad(samples, win_len // 2)
     for f in range(total_frames):
-        center = f * hop
-        i0 = max(0, center - win_len // 2)
-        chunk = samples[i0 : i0 + win_len]
+        start = round(f * sr / fps)
+        chunk = padded[start : start + win_len]
         if len(chunk) < win_len:
             chunk = np.pad(chunk, (0, win_len - len(chunk)))
         spec = np.abs(np.fft.rfft(chunk * hann))
@@ -827,6 +834,50 @@ def active_directive_9x16(t_sec: float) -> tuple[list[str], str, str, float]:
     return [], "silent", last_lyric, 0.0
 
 
+def _prepare_performance(timeline: dict, total_frames: int) -> tuple[dict, dict]:
+    """Resolve os cues para poses de 12 Hz antes de compor qualquer imagem."""
+    items = next(
+        (track.get("itens", []) for track in timeline.get("trilhas", []) if track.get("id") == "performance"), [],
+    )
+    fps = timeline.get("fps", 24)
+    total_poses = (total_frames + 1) // 2
+    visemes: dict[int, dict[str, str]] = {}
+    hits: dict[str, dict[int, float]] = {"bumbo": {}, "caixa": {}, "cordas": {}}
+    hit_priorities: dict[tuple[str, int], bool] = {}
+    ordered = sorted(
+        items, key=lambda item: (item.get("origem") == "humano" or bool(item.get("travado")) or bool(item.get("param", {}).get("manual")), item["t0"]),
+    )
+    for item in ordered:
+        if item.get("oculto") or item["t0"] * 24 >= total_frames * fps:
+            continue
+        param = item.get("param", {})
+        start = min(total_poses - 1, math.floor(item["t0"] * 12 / fps + 0.5))
+        if item.get("tipo") == "visema":
+            singer, shape = param.get("cantor"), param.get("visema")
+            if singer not in RIG_9X16 or shape not in ("X", "A", "B", "C", "D", "E", "F"):
+                continue
+            end = max(start + 1, math.floor(item["t1"] * 12 / fps + 0.5))
+            for pose in range(max(0, start), min(end, total_poses)):
+                visemes.setdefault(pose, {})[singer] = shape
+        elif item.get("tipo") == "impacto":
+            instrument, strength = param.get("instrumento"), param.get("intensidade")
+            if instrument in hits and isinstance(strength, (int, float)) and 0.0 <= strength <= 1.0:
+                target = param.get("personagem")
+                if target not in (None, "todos", "paul", "george", "john", "ringo"):
+                    continue
+                if target not in (None, "todos"):
+                    instrument = f"{instrument}:{target}"
+                    hits.setdefault(instrument, {})
+                priority = item.get("origem") == "humano" or bool(item.get("travado")) or bool(param.get("manual"))
+                previous = hit_priorities.get((instrument, start))
+                if previous is None or priority > previous:
+                    hits[instrument][start] = float(strength)
+                    hit_priorities[(instrument, start)] = priority
+                elif priority == previous:
+                    hits[instrument][start] = max(hits[instrument][start], float(strength))
+    return visemes, hits
+
+
 def render_marionette_frame_12fps(
     step12: int,
     t_sec: float,
@@ -837,6 +888,10 @@ def render_marionette_frame_12fps(
     hat_v: float,
     cam_tl: list[tuple[float, float, str]],
     show_banners: bool = True,
+    timeline: dict | None = None,
+    *,
+    performance: tuple[dict, dict] | None = None,
+    edit_frame: int | None = None,
 ) -> np.ndarray:
     """
     Compõe 1 quadro único de stop-motion (12 fps) integrando a engenharia de Marionete FK
@@ -848,18 +903,32 @@ def render_marionette_frame_12fps(
     """
     frame = rig_assets["stage_clean"].copy()
     orig_mouths = rig_assets["orig_mouths"]
-    singers, vstyle, lyric_txt, u_phrase = active_directive_9x16(t_sec)
-    base_viseme = lyric_viseme_at_progress(lyric_txt, u_phrase)
+    edit_t_sec = t_sec if edit_frame is None else edit_frame / 24
+    if timeline is None:
+        singers, vstyle, lyric_txt, u_phrase = active_directive_9x16(t_sec)
+        base_viseme = lyric_viseme_at_progress(lyric_txt, u_phrase)
+        pose_visemes = {}
+    else:
+        if performance is None:
+            performance = _prepare_performance(timeline, 2 * step12 + 5)
+        visemes, hits = performance
+        pose_visemes = visemes.get(step12, {})
+        singers = [name for name, shape in pose_visemes.items() if shape != "X"]
+        frame_number = round(edit_t_sec * timeline.get("fps", 24))
+        captions = next((track.get("itens", []) for track in timeline.get("trilhas", []) if track.get("id") == "legendas"), [])
+        lyric_txt = next(
+            (item.get("param", {}).get("texto", "") for item in captions
+             if not item.get("oculto") and item["t0"] <= frame_number < item["t1"]),
+            "",
+        )
 
-    # Direção do olhar dos ouvintes (`puppets.md`: "listeners' eyes follow the speaker")
-    john_solo = singers == ["john"]
-    pg_duo = set(singers) == {"paul", "george"}
+    singer_center = sum(RIG_9X16[name]["mouth_center"][0] for name in singers) / len(singers) if singers else None
 
     # 1. Bocas Rhubarb + Olhar p/ quem canta + Piscadas (2 quadros = `2/FPS` do `paper.js`!) + Cabeça no pino
     head_phases = {"paul": 0.0, "george": 1.3, "ringo": 2.4, "john": 0.7}
     for idx_b, name in enumerate(("paul", "george", "ringo", "john")):
-        vis_now = "X"
-        if name in singers:
+        vis_now = pose_visemes.get(name, "X")
+        if timeline is None and name in singers and vocal_v > 0.0:
             syll = 0.74 + 0.26 * math.sin(step12 * 1.45 + idx_b * 0.6)
             eff = vocal_v * syll
             if vstyle == "ooh":
@@ -879,10 +948,8 @@ def render_marionette_frame_12fps(
         # Piscada dura 2 passos de 12fps (`blinking` de `paper.js` linha 198!)
         is_blink = ((step12 + spec["blink_offset"]) % spec["blink_period"]) in (0, 1)
         look_dx = 0.0
-        if john_solo and name in ("paul", "george", "ringo"):
-            look_dx = 2.2
-        elif pg_duo and name in ("john", "ringo"):
-            look_dx = -2.2
+        if singer_center is not None and name not in singers:
+            look_dx = float(np.clip((singer_center - spec["mouth_center"][0]) / 25.0, -2.2, 2.2))
         apply_eye_look_and_blink_9x16(frame, name, look_dx, is_blink)
 
         h_amp = 1.30 if name in singers else 0.75
@@ -891,22 +958,35 @@ def render_marionette_frame_12fps(
         rotate_head_marionette(frame, name, h_ang, h_bob)
 
     # 2. MÃOS & ANTEBRAÇOS ESTILO MARIONETE (Rotação rígida FK no pino do cotovelo + `jit` Papermorph!)
-    energy_strum = 0.55 + 0.65 * max(bass_v, hat_v)
-    paul_strum = (13.5 if (step12 % 4) in (0, 1) else -11.5) * energy_strum
-    draw_marionette_strumming_arm(frame, "paul", -paul_strum, step12)
+    if timeline is None:
+        energy_strum = 0.55 + 0.65 * max(bass_v, hat_v)
+        paul_strum = -(13.5 if step12 % 4 in (0, 1) else -11.5) * energy_strum
+        geo_strum = (15.0 if (step12 + 1) % 3 == 0 else -12.0) * energy_strum
+        john_strum = (15.5 if step12 % 2 == 0 else -12.5) * energy_strum
+        stick_ang = (-14.0 if step12 % 2 == 0 else 16.0) * (0.50 + 0.65 * max(hat_v, bass_v))
+        cym_strength = max(hat_v, bass_v * 0.8) if hat_v > 0.48 or bass_v > 0.70 else 0.0
+    else:
+        def target_hits(instrument: str, character: str) -> dict[int, float]:
+            return {**hits[instrument], **hits.get(f"{instrument}:{character}", {})}
 
-    geo_strum = (15.0 if ((step12 + 1) % 3 == 0) else -12.0) * energy_strum
+        def stroke(character: str) -> float:
+            strings = target_hits("cordas", character)
+            return strings.get(step12) or (-0.7 * strings.get(step12 + 1, 0.0) + 0.2 * strings.get(step12 - 1, 0.0))
+
+        paul_strum, geo_strum, john_strum = -13.5 * stroke("paul"), 15.0 * stroke("george"), 15.5 * stroke("john")
+        snare = target_hits("caixa", "ringo")
+        snare_hit = snare.get(step12, 0.0)
+        snare_prep = max(snare.get(step12 + 1, 0.0), 0.4 * snare.get(step12 - 1, 0.0))
+        stick_ang = 16.0 * snare_hit if snare_hit else -14.0 * snare_prep
+        cym_strength = max(snare.get(step12, 0.0), 0.4 * snare.get(step12 - 1, 0.0))
+
+    draw_marionette_strumming_arm(frame, "paul", paul_strum, step12)
     draw_marionette_strumming_arm(frame, "george", geo_strum, step12)
-
-    john_strum = (15.5 if (step12 % 2 == 0) else -12.5) * energy_strum
     draw_marionette_strumming_arm(frame, "john", john_strum, step12)
-
-    # 3. BAQUETA DO RINGO + PRATOS DE LATÃO
-    stick_ang = (-14.0 if step12 % 2 == 0 else 16.0) * (0.50 + 0.65 * max(hat_v, bass_v))
     draw_marionette_ringo_stick(frame, stick_ang)
 
-    if hat_v > 0.48 or bass_v > 0.70:
-        cym_deg = (2.8 if step12 % 2 == 0 else -2.5) * max(hat_v, bass_v * 0.8)
+    if cym_strength:
+        cym_deg = (2.8 if step12 % 2 == 0 else -2.5) * cym_strength
         for bx, by, bw, bh in [(254, 614, 108, 34), (456, 632, 104, 26)]:
             patch = frame[by : by + bh, bx : bx + bw].copy()
             Mc = cv2.getRotationMatrix2D((bw / 2.0, bh / 2.0), cym_deg, 1.0)
@@ -921,14 +1001,18 @@ def render_marionette_frame_12fps(
     # e no bumbo / cabeça de tempo bate seco 0° no piso!
     # Vamos verificar o sinal de `cv2.getRotationMatrix2D`: em imagem (y p/ baixo), `angle > 0` gira
     # no sentido ANTI-HORÁRIO -> um ponto à DIREITA do pivô (a ponta da bota!) SOBE (`y` diminui) quando `angle > 0`!
-    beat_cycle_p = (step12 % 4) in (1, 2)
-    beat_cycle_g = ((step12 + 1) % 4) in (1, 2)
-    beat_cycle_j = (step12 % 3) == 1
-
-    # Quando o grave/bumbo bate forte (`bass_v > 0.62`), crava o pé no chão (`0°`)!
-    tap_paul = 0.0 if bass_v > 0.68 else (15.5 * (0.65 + 0.45 * bass_v) if beat_cycle_p else 0.0)
-    tap_geo = 0.0 if bass_v > 0.68 else (16.0 * (0.65 + 0.45 * bass_v) if beat_cycle_g else 0.0)
-    tap_john = 0.0 if bass_v > 0.65 else (17.5 * (0.70 + 0.45 * bass_v) if beat_cycle_j else 0.0)
+    if timeline is None:
+        beat_cycle_p = step12 % 4 in (1, 2)
+        beat_cycle_g = (step12 + 1) % 4 in (1, 2)
+        beat_cycle_j = step12 % 3 == 1
+        tap_paul = 15.5 * (0.65 + 0.45 * bass_v) if bass_v <= 0.68 and beat_cycle_p else 0.0
+        tap_geo = 16.0 * (0.65 + 0.45 * bass_v) if bass_v <= 0.68 and beat_cycle_g else 0.0
+        tap_john = 17.5 * (0.70 + 0.45 * bass_v) if bass_v <= 0.65 and beat_cycle_j else 0.0
+    else:
+        def lift(character: str) -> float:
+            kick = target_hits("bumbo", character)
+            return 0.0 if kick.get(step12) else kick.get(step12 + 1, 0.0)
+        tap_paul, tap_geo, tap_john = 15.5 * lift("paul"), 16.0 * lift("george"), 17.5 * lift("john")
 
     for bname, tap_deg in (("paul", tap_paul), ("george", tap_geo), ("john", tap_john)):
         b_info = rig_assets["boots"][bname]
@@ -949,11 +1033,11 @@ def render_marionette_frame_12fps(
     preset = "master_full"
     seg_t0, seg_t1 = 0.0, 4.0
     for t0, t1, cname in cam_tl:
-        if t0 <= t_sec < t1:
+        if t0 <= edit_t_sec < t1:
             preset, seg_t0, seg_t1 = cname, t0, t1
             break
     cx_n, cy_n, zoom = CAM_9X16[preset]
-    u = (t_sec - seg_t0) / max(0.25, seg_t1 - seg_t0)
+    u = (edit_t_sec - seg_t0) / max(0.25, seg_t1 - seg_t0)
     d_zoom = zoom * (1.0 + 0.020 * u) if zoom > 1.01 else 1.0
 
     # Micro camera-boil stop-motion (0.4px)
@@ -972,9 +1056,9 @@ def render_marionette_frame_12fps(
     M_cam = np.array([[sx, 0.0, -x0 * sx], [0.0, sy, -y0 * sy]], dtype=np.float32)
     hd = cv2.warpAffine(frame, M_cam, (1080, 1920), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE)
 
-    # Placa superior e cartão de letra aparecem lindamente nos planos abertos (`master_full` / `chorus_punch`)
-    if show_banners and preset in ("master_full", "chorus_punch"):
-        hd = draw_hanging_banners_1080x1920(hd, banner_assets, lyric_txt, step12, show_banners=True)
+    wide = preset in ("master_full", "chorus_punch")
+    if show_banners and (wide or timeline is not None and lyric_txt):
+        hd = draw_hanging_banners_1080x1920(hd, banner_assets, lyric_txt, step12, show_plaque=wide)
 
     # Flicker analógico de exposição de lâmpada de stop-motion (`FLICKER` de `paper.js` linha 126!)
     flick = 1.0 - (0.015 + 0.014 * pm_jit(step12, 30))
@@ -1020,6 +1104,7 @@ def render_marionette_video_9x16(
     real_photo_badge: Path | None = None,
     duration: float = 0.0,
     show_banners: bool = True,
+    timeline: dict | None = None,
 ) -> Path:
     master = cv2.imread(str(master_9x16))
     if master is None:
@@ -1031,6 +1116,28 @@ def render_marionette_video_9x16(
     tmp_wav, bass_env, vocal_env, hat_env, total_frames = analyze_audio_9x16(audio_path, fps=fps, duration_limit=duration)
     total_dur = total_frames / float(fps)
     cam_tl = build_camera_timeline_9x16(total_dur)
+    performance = None
+    edit_boundaries = set()
+    if timeline is not None:
+        edl_fps = timeline.get("fps", 24)
+        shots = next((track.get("itens", []) for track in timeline.get("trilhas", []) if track.get("id") == "fundos"), [])
+        presets = ("master_full", "john_vertical", "paul_george_v", "chorus_punch", "ringo_groove")
+        cam_tl = []
+        for shot in shots:
+            if shot.get("oculto") or shot["t0"] >= shot["t1"]:
+                continue
+            param = shot.get("param", {})
+            preset = param.get("camera")
+            if preset not in presets:
+                preset = presets[(int(param.get("shot_index", 1)) - 1) % len(presets)]
+            cam_tl.append((shot["t0"] / edl_fps, shot["t1"] / edl_fps, preset))
+        edit_boundaries = {
+            round(item[key] * fps / edl_fps)
+            for track in timeline.get("trilhas", []) if track.get("id") in ("fundos", "legendas")
+            for item in track.get("itens", []) if not item.get("oculto")
+            for key in ("t0", "t1")
+        }
+        performance = _prepare_performance(timeline, total_frames)
 
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
     tmp_vid = output_mp4.with_name(f"{output_mp4.stem}_raw9x16.mp4")
@@ -1053,6 +1160,8 @@ def render_marionette_video_9x16(
             "-",
             "-c:v",
             "libx264",
+            "-threads",
+            "2",
             "-preset",
             "fast",
             "-crf",
@@ -1064,22 +1173,29 @@ def render_marionette_video_9x16(
         stdin=subprocess.PIPE,
     )
     assert enc.stdin is not None
+    try:
+        for f in range(0, total_frames, 2):
+            step12 = f // 2
+            t_sec = f / float(fps)
+            b_v = float(bass_env[min(f, len(bass_env) - 1)])
+            v_v = float(vocal_env[min(f, len(vocal_env) - 1)])
+            h_v = float(hat_env[min(f, len(hat_env) - 1)])
 
-    for f in range(0, total_frames, 2):
-        step12 = f // 2
-        t_sec = f / float(fps)
-        b_v = float(bass_env[min(f, len(bass_env) - 1)])
-        v_v = float(vocal_env[min(f, len(vocal_env) - 1)])
-        h_v = float(hat_env[min(f, len(hat_env) - 1)])
-
-        hd = render_marionette_frame_12fps(step12, t_sec, rig_assets, banners, b_v, v_v, h_v, cam_tl, show_banners=show_banners)
-        raw_b = hd.tobytes()
-        enc.stdin.write(raw_b)
-        if f + 1 < total_frames:
-            enc.stdin.write(raw_b)
-
-    enc.stdin.close()
-    enc.wait()
+            frame_args = (step12, t_sec, rig_assets, banners, b_v, v_v, h_v, cam_tl)
+            render_options = {"show_banners": show_banners, "timeline": timeline, "performance": performance}
+            raw_frame = render_marionette_frame_12fps(*frame_args, **render_options).tobytes()
+            enc.stdin.write(raw_frame)
+            if f + 1 < total_frames:
+                # O corte ou a legenda pode mudar a 24 fps com a pose ainda parada.
+                if f + 1 in edit_boundaries:
+                    raw_frame = render_marionette_frame_12fps(*frame_args, **render_options, edit_frame=f + 1).tobytes()
+                enc.stdin.write(raw_frame)
+    finally:
+        try:
+            enc.stdin.close()
+        except Exception:
+            pass
+        enc.wait()
     if enc.returncode != 0:
         raise RuntimeError(f"FFmpeg falhou ({enc.returncode})")
 
@@ -1101,7 +1217,7 @@ def render_marionette_video_9x16(
             "-c:v",
             "copy",
             "-af",
-            "loudnorm=I=-14:TP=-1.5:LRA=11",
+            MARIONETTE_LOUDNORM_FILTER,
             "-c:a",
             "aac",
             "-b:a",

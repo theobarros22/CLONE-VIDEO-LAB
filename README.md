@@ -30,6 +30,19 @@
   </p>
 </div>
 
+## Exemplos: Secos & Molhados em papel
+
+O frame mestre e os estudos abaixo preservam o trio, figurinos, instrumentos e cenário no estilo Banda de Papel:
+
+| Frame mestre vertical | Quatro estados de atuação |
+| --- | --- |
+| ![Frame mestre do trio em papel](docs/gallery/20_frame_mestre_vertical_9x16_secos.jpg) | ![Estudo de quatro estados do rig](docs/gallery/21_quadro_secos_9x16_4_estados.jpg) |
+
+![Prévia animada do trio](docs/gallery/22_secos_9x16_marionete_preview.gif)
+
+- [Amostra original de 40 segundos com áudio](docs/gallery/23_secos_9x16_marionete_amostra_40s.mp4).
+- [Teste experimental da timeline de 4 segundos com áudio](docs/gallery/25_secos_timeline_teste_4s.mp4): utiliza visemas estimados e eventos rítmicos na EDL (`ney`, `joao` e `gerson`).
+
 ---
 
 ## O Que o Nosso Projeto, Motor e Programa Fazem
@@ -111,8 +124,8 @@ flowchart TB
    - Arraste vários vídeos (ou abra uma pasta inteira do computador com `webkitdirectory`), dispare **`🚀 Clonar Todos`** e acompanhe os cards prontos logo abaixo com miniaturas reais extraídas por FFmpeg.
 3. **Clone Workbench (Reedição Não-Destrutiva Pós-Clone):**
    - Clique em qualquer vídeo já clonado para alterar **frases da legenda**, **música de fundo**, **personagem**, aplicar **marca d'água** em qualquer canto e clicar em **`🔄 Refazer c/ Lip-Sync`** (`POST /api/rebuild-clone`).
-4. **Timeline de 6 Pistas Frame-Exact + EDL:**
-   - Régua de timecode clicável, waveform real de 180 colunas extraída do áudio, ajuste de ponto de corte (*trim*), travamento de planos aprovados (`🔒`), `Ctrl+Z` (*undo*) e exportação de `.vollare.edl.json`.
+4. **Timeline de Performance + Planilha CSV Quadro a Quadro (`studio_server.py` + `scripts/frame_sheet.py`):**
+   - Pistas editáveis de **Visemas** (`X..F` por cantor) e **Movimentos/Impactos** (`bumbo`, `caixa`, `cordas` direcionados por personagem), análise automática de música (`POST /api/analyze-performance` com separação vocal `rea-video`, `Rhubarb` opcional ou fonética local PT-BR/EN pelas legendas), confirmação visual de salvamento, `Ctrl+Z` (*undo*) e exportação/reimportação da **planilha CSV quadro a quadro (`GET/POST /api/frame-sheet`)**.
 5. **Motores Visuais Adicionais (`scripts/vollare_dispatch.py` & `scripts/render_papercraft_mp4.py`):**
    - **`animate_approved_papercraft.py`:** Animação Stop-Motion 12 fps sobre Frame Mestre aprovado (*Padrão Ouro Banda de Papel*);
    - **`estudio_papercraft_pro.html` + `render_papercraft_mp4.py`:** Palco 2.5D multi-camadas `Z0..Z5` renderizado via Chrome/Edge Headless DevTools Protocol (`MiniCDPClient` sem dependências externas);

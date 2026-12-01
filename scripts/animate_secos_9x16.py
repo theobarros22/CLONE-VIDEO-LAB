@@ -33,6 +33,7 @@ dentro de container MP4 24 fps), integrando:
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import subprocess
 import sys
@@ -61,6 +62,23 @@ EYES_SECOS = {
         "eye_col": (30, 26, 28),
     },
 }
+
+MOUTHS_SIDE_SECOS = {
+    "joao": {
+        "center": (227, 895),
+        "clean_box": (212, 891, 242, 900),
+        "skin_sample": (205, 895),
+        "max_rx_ry": (11, 7),
+    },
+    "gerson": {
+        "center": (866, 896),
+        "clean_box": (853, 892, 879, 900),
+        "skin_sample": (850, 898),
+        "max_rx_ry": (10, 6),
+    },
+}
+
+POSITIONS_X_SECOS = {"joao": 227.0, "ney": 543.0, "gerson": 866.0}
 
 STRUM_SECOS = {
     "joao": {
@@ -120,18 +138,18 @@ VOCAL_AND_LYRIC_MAP: list[tuple[float, float, list[str], str, str]] = [
     (28.9,  34.2,  ["ney"],    "verse",            "Jurei mentiras e sigo sozinho"),
     (35.8,  40.4,  ["ney"],    "high_sustained",   "Assumo os pecados..."),
     (41.5,  46.8,  ["ney"],    "verse",            "Os ventos do norte não movem moinhos"),
-    (48.6,  54.0,  ["ney"],    "verse",            "E o que me resta é só um gemido"),
-    (55.5,  61.4,  ["ney"],    "chorus_build",     "Minha vida, meus mortos, meus caminhos tortos"),
+    (48.6,  54.0,  ["ney"],                    "verse",            "E o que me resta é só um gemido"),
+    (55.5,  61.4,  ["ney", "joao", "gerson"],  "chorus_build",     "Minha vida, meus mortos, meus caminhos tortos"),
     # Refrão 1
-    (61.8,  68.0,  ["ney"],    "high_sustained",   "Meu sangue latino..."),
-    (68.3,  74.4,  ["ney"],    "high_sustained",   "Minh'alma cativa..."),
+    (61.8,  68.0,  ["ney"],                    "high_sustained",   "Meu sangue latino..."),
+    (68.3,  74.4,  ["ney"],                    "high_sustained",   "Minh'alma cativa..."),
     # Estrofe 2
-    (75.8,  82.5,  ["ney"],    "verse",            "Rompi tratados, traí os ritos"),
-    (84.0,  89.8,  ["ney"],    "verse",            "Quebrei a lança, lancei no espaço"),
-    (90.8,  97.2,  ["ney"],    "high_sustained",   "Um grito, um desabafo!"),
-    (98.6,  104.0, ["ney"],    "verse",            "E o que me importa é não estar vencido"),
+    (75.8,  82.5,  ["ney"],                    "verse",            "Rompi tratados, traí os ritos"),
+    (84.0,  89.8,  ["ney"],                    "verse",            "Quebrei a lança, lancei no espaço"),
+    (90.8,  97.2,  ["ney"],                    "high_sustained",   "Um grito, um desabafo!"),
+    (98.6,  104.0, ["ney"],                    "verse",            "E o que me importa é não estar vencido"),
     # Refrão Final
-    (104.8, 113.0, ["ney"],    "chorus_build",     "Minha vida, meus mortos, meus caminhos tortos"),
+    (104.8, 113.0, ["ney", "joao", "gerson"],  "chorus_build",     "Minha vida, meus mortos, meus caminhos tortos"),
     (113.3, 118.4, ["ney"],    "high_sustained",   "Meu sangue latino..."),
     (118.7, 123.3, ["ney"],    "high_sustained",   "Minh'alma cativa..."),
     (123.4, 130.0, [],         "outro_chord",      "— Secos & Molhados · 1973 —"),
@@ -575,6 +593,26 @@ def build_secos_marionette_rig(master_path: Path) -> dict:
             cv2.ellipse(stage, (ex, ey), (8, 11), 0, 0, 360, cols[-1], -1, lineType=cv2.LINE_AA)
         eye_bg_cols[ename] = cols
 
+    # H) LIMPA A LINHA DE BOCA DE JOÃO RICARDO E GERSON CONRAD PRESERVANDO BIGODE E BARBA!
+    side_mouth_skins: dict[str, tuple[int, int, int]] = {}
+    for mname, mspec in MOUTHS_SIDE_SECOS.items():
+        sx, sy = mspec["skin_sample"]
+        sp = raw[sy - 2 : sy + 3, sx - 2 : sx + 3]
+        s_bgr = tuple(int(v) for v in np.median(sp.reshape(-1, 3), axis=0))
+        side_mouth_skins[mname] = (s_bgr[0], s_bgr[1], s_bgr[2])
+        x0, y0, x1, y1 = mspec["clean_box"]
+        cv2.ellipse(
+            stage,
+            mspec["center"],
+            ((x1 - x0) // 2, (y1 - y0) // 2 + 1),
+            0,
+            0,
+            360,
+            side_mouth_skins[mname],
+            -1,
+            lineType=cv2.LINE_AA,
+        )
+
     return {
         "stage_clean": stage,
         "boots": boots_rgba,
@@ -583,6 +621,7 @@ def build_secos_marionette_rig(master_path: Path) -> dict:
         "ney_head_rgba": ney_head_rgba,
         "ney_mic_rgba": ney_mic_rgba,
         "eye_bg_cols": eye_bg_cols,
+        "side_mouth_skins": side_mouth_skins,
     }
 
 
@@ -737,6 +776,40 @@ def render_ney_kabuki_head_with_viseme(
     )
 
 
+def render_side_musician_mouth(canvas: np.ndarray, name: str, viseme: str, dy_nod: float = 0.0) -> None:
+    """Desenha visema estilo Rhubarb/Papermorph (`X..F` sem borda branca) para João Ricardo ou Gerson Conrad."""
+    mspec = MOUTHS_SIDE_SECOS[name]
+    mx, my0 = mspec["center"]
+    my = int(round(my0 + dy_nod * 0.45))
+    max_rx, max_ry = mspec["max_rx_ry"]
+    maroon = (36, 30, 102)
+    lip_line = (38, 42, 64)
+    tongue_bgr = (124, 126, 228)
+
+    if viseme in ("X", "A"):
+        hw = max_rx - (1 if viseme == "A" else 0)
+        cv2.line(canvas, (mx - hw, my), (mx + hw, my), lip_line, 2, lineType=cv2.LINE_AA)
+        return
+
+    scales = {
+        "B": (0.68, 0.45),
+        "C": (0.86, 0.72),
+        "D": (1.00, 1.00),
+        "E": (0.78, 0.88),
+        "F": (0.62, 0.76),
+    }
+    sx, sy = scales.get(viseme, (0.75, 0.65))
+    rx = max(3, int(round(max_rx * sx)))
+    ry = max(2, int(round(max_ry * sy)))
+    cv2.ellipse(canvas, (mx, my), (rx, ry), 0, 0, 360, maroon, -1, lineType=cv2.LINE_AA)
+    if viseme in ("C", "D") and ry >= 4:
+        m_mask = np.zeros(canvas.shape[:2], dtype=np.uint8)
+        cv2.ellipse(m_mask, (mx, my), (max(2, rx - 1), max(2, ry - 1)), 0, 0, 360, 255, -1)
+        t_layer = canvas.copy()
+        cv2.ellipse(t_layer, (mx, my + max(2, ry // 2 + 1)), (max(2, rx - 3), max(2, ry // 2)), 0, 0, 360, tongue_bgr, -1, lineType=cv2.LINE_AA)
+        canvas[m_mask > 0] = t_layer[m_mask > 0]
+
+
 def draw_ney_mic_cable(canvas: np.ndarray, mic_info: dict, mic_deg: float, step12: int) -> None:
     px, py = mic_info["pivot_global"]
     gx0, gy0 = mic_info["plug_global"]
@@ -847,7 +920,8 @@ def draw_secos_top_plaque_1080x1920(
 # 7. ANÁLISE DE ÁUDIO (BAIXO HIPNÓTICO, VOZ DO NEY E GANZÁ/VIOLÕES)
 # ---------------------------------------------------------------------------
 def analyze_secos_audio(audio_path: Path, fps: int, duration_limit: float = 0.0) -> tuple[Path, np.ndarray, np.ndarray, np.ndarray, int]:
-    tmp_wav = Path(tempfile.mktemp(suffix="_secos_9x16.wav"))
+    with tempfile.NamedTemporaryFile(suffix="_secos_9x16.wav", delete=False) as temporary:
+        tmp_wav = Path(temporary.name)
     sr = 22050
     cmd = ["ffmpeg", "-y", "-v", "error", "-i", str(audio_path)]
     if duration_limit > 0:
@@ -936,6 +1010,41 @@ def camera_pose_secos(t_sec: float, step12: int, cam_tl: list[tuple[float, float
 # ---------------------------------------------------------------------------
 # 8. COMPOSITOR DE CADA QUADRO STOP-MOTION 12 FPS ("EM DOIS")
 # ---------------------------------------------------------------------------
+def prepare_secos_performance(timeline: dict, total_frames: int) -> tuple[dict, dict]:
+    fps = float(timeline.get("fps", 24))
+    if fps <= 0 or total_frames <= 0:
+        raise ValueError("FPS ou duração inválidos.")
+    poses = (total_frames + 1) // 2
+    visemes, hits, priorities = {}, {}, {}
+    cues = next((t.get("itens", []) for t in timeline.get("trilhas", []) if t.get("id") == "performance"), [])
+    ordered = sorted(cues, key=lambda c: (bool(c.get("travado") or c.get("origem") == "humano" or c.get("param", {}).get("manual")), c["t0"]))
+    for cue in ordered:
+        if cue.get("oculto") or cue["t0"] * 24 >= total_frames * fps:
+            continue
+        start = min(poses - 1, max(0, math.floor(cue["t0"] * 12 / fps + .5)))
+        param = cue.get("param", {})
+        if cue.get("tipo") == "visema":
+            singer, shape = param.get("cantor"), param.get("visema")
+            if singer not in ("ney", "joao", "gerson") or shape not in ("X", "A", "B", "C", "D", "E", "F"):
+                raise ValueError("Cantor ou visema inválido no rig Secos (use ney, joao ou gerson).")
+            end = max(start + 1, math.floor(cue["t1"] * 12 / fps + .5))
+            for pose in range(start, min(end, poses)):
+                visemes.setdefault(pose, {})[singer] = shape
+        elif cue.get("tipo") == "impacto":
+            instrument, target, strength = param.get("instrumento"), param.get("personagem", "todos"), param.get("intensidade")
+            if instrument not in ("bumbo", "cordas", "caixa") or target not in ("todos", "ney", "joao", "gerson") or not isinstance(strength, (int, float)) or not 0 <= strength <= 1:
+                raise ValueError("Movimento do rig Secos inválido.")
+            key = f"{instrument}:{target}"
+            priority = bool(cue.get("travado") or cue.get("origem") == "humano" or param.get("manual"))
+            previous = priorities.get((key, start))
+            if previous is None or priority > previous:
+                hits.setdefault(key, {})[start] = float(strength)
+                priorities[(key, start)] = priority
+            elif priority == previous:
+                hits[key][start] = max(hits[key][start], float(strength))
+    return visemes, hits
+
+
 def render_secos_frame_12fps(
     step12: int,
     t_sec: float,
@@ -946,22 +1055,32 @@ def render_secos_frame_12fps(
     shaker_v: float,
     cam_tl: list[tuple[float, float, str, str]],
     show_banners: bool = True,
+    performance: tuple[dict, dict] | None = None,
 ) -> np.ndarray:
     frame = rig_assets["stage_clean"].copy()
     singers, style, lyric_txt, u_phrase = active_secos_directive(t_sec)
     phoneme_vis = pt_lyric_viseme_at_progress(lyric_txt, u_phrase)
+    if performance is not None:
+        singers = [name for name, shape in performance[0].get(step12, {}).items() if shape not in ("X", "A")]
 
     guitars_active = t_sec >= 18.8 and style != "outro_chord"
     is_dance_intro = t_sec < 28.8
     is_high = style == "high_sustained"
 
-    # 1. Olhos de João Ricardo & Gerson Conrad (`eye-look` voltado ao Ney Matogrosso + piscadas escalonadas!)
+    # 1. Olhos e Bocas de João Ricardo & Gerson Conrad (`eye-look` acoplado ao cantor ativo + visemas independentes!)
     blink_j = ((step12 + 13) % 56) in (0, 1)
     blink_g = ((step12 + 37) % 60) in (0, 1)
-    for ename, is_bl, g_dx in (("joao", blink_j, +2.8), ("gerson", blink_g, -2.8)):
+    active_set = set(singers) if singers else {"ney"}
+    for ename, is_bl in (("joao", blink_j), ("gerson", blink_g)):
         espec = EYES_SECOS[ename]
         rx, ry = espec["rx_ry"]
         ecol = espec["eye_col"]
+        if ename in singers and len(singers) == 1:
+            g_dx = 0.0
+        else:
+            others = [POSITIONS_X_SECOS[s] for s in active_set if s != ename and s in POSITIONS_X_SECOS]
+            target_x = sum(others) / len(others) if others else POSITIONS_X_SECOS["ney"]
+            g_dx = 2.8 if target_x > POSITIONS_X_SECOS[ename] + 40 else (-2.8 if target_x < POSITIONS_X_SECOS[ename] - 40 else 0.0)
         nod_y = math.sin(step12 * 0.68 + (0.0 if ename == "joao" else 1.4)) * (2.2 * bass_v + 0.8)
         for ex0, ey0 in espec["eyes"]:
             ec = (int(round(ex0 + g_dx + pm_jit(step12, ex0) * 0.3)), int(round(ey0 + nod_y)))
@@ -969,6 +1088,14 @@ def render_secos_frame_12fps(
                 cv2.line(frame, (ec[0] - rx - 1, ec[1]), (ec[0] + rx + 1, ec[1]), ecol, 3, lineType=cv2.LINE_AA)
             else:
                 cv2.ellipse(frame, ec, (rx, ry), 0, 0, 360, ecol, -1, lineType=cv2.LINE_AA)
+
+        if performance is not None:
+            vis_side = performance[0].get(step12, {}).get(ename, "X")
+        elif ename in singers and vocal_v > 0.22:
+            vis_side = "B" if vocal_v < 0.34 else ("C" if phoneme_vis == "D" else phoneme_vis)
+        else:
+            vis_side = "X"
+        render_side_musician_mouth(frame, ename, vis_side, dy_nod=nod_y)
 
     # 2. Violões Rígidos no Pino do Cotovelo (João Ricardo à esquerda + Gerson Conrad à direita!)
     strum_dir_j = 1.0 if (step12 % 2 == 0) else -1.0
@@ -983,6 +1110,15 @@ def render_secos_frame_12fps(
         ang_j = math.sin(step12 * 0.52) * (2.2 + 2.0 * shaker_v)
         ang_g = math.cos(step12 * 0.52) * (2.2 + 2.0 * shaker_v)
 
+    def hit(instrument: str, character: str, pose: int) -> float:
+        if performance is None:
+            return 0.0
+        hits = performance[1]
+        return hits.get(f"{instrument}:{character}", {}).get(pose, hits.get(f"{instrument}:todos", {}).get(pose, 0.0))
+
+    if performance is not None:
+        ang_j = 14.0 * hit("cordas", "joao", step12)
+        ang_g = 14.0 * hit("cordas", "gerson", step12)
     draw_secos_strumming_arm_fk(frame, "joao", ang_j, step12)
     draw_secos_strumming_arm_fk(frame, "gerson", ang_g, step12)
 
@@ -1035,6 +1171,8 @@ def render_secos_frame_12fps(
         head_deg = math.sin(step12 * 0.44) * 2.5
         vis_ney = "X"
 
+    if performance is not None:
+        vis_ney = performance[0].get(step12, {}).get("ney", "X")
     render_ney_kabuki_head_with_viseme(frame, rig_assets["ney_head_rgba"], head_deg, vis_ney, blink_ney, step12)
 
     # 5. Braço Direito + Microfone do Ney (na frente do queixo!) + Cabo Contínuo em Bézier!
@@ -1072,6 +1210,9 @@ def render_secos_frame_12fps(
             up_b = ((step12 + idx_b) % 4) in (1, 2)
             lift_mag = 0.0 if bass_v > 0.68 else (15.0 * (0.62 + 0.42 * bass_v) if up_b else 0.0)
 
+        if performance is not None:
+            character = "ney" if bname.startswith("ney_") else bname
+            lift_mag = 0.0 if hit("bumbo", character, step12) else 15.0 * hit("bumbo", character, step12 + 1)
         tap_deg = sign * lift_mag
         sh_y = 5 if lift_mag > 4.0 else 2
         paste_rotated_rgba_with_paper_shadow(
@@ -1161,7 +1302,10 @@ def render_secos_video_9x16(
     fps: int = 24,
     duration_limit: float = 0.0,
     show_banners: bool = True,
+    timeline: dict | None = None,
 ) -> Path:
+    if fps != 24:
+        raise ValueError("O rig Secos exige 24 fps com poses em 12 fps.")
     t_start = time.time()
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
 
@@ -1173,9 +1317,11 @@ def render_secos_video_9x16(
     tmp_wav, bass_env, vocal_env, shaker_env, total_frames = analyze_secos_audio(audio_path, fps, duration_limit)
     total_sec = total_frames / float(fps)
     cam_tl = build_secos_1973_camera_timeline(total_sec)
+    performance = prepare_secos_performance(timeline, total_frames) if timeline is not None else None
     print(f"      Duração alvo: {total_sec:.2f}s ({total_frames} frames @ {fps}fps, atuação stop-motion 12fps 'em dois')", flush=True)
 
-    tmp_silent = Path(tempfile.mktemp(suffix="_secos_9x16_silent.mp4"))
+    with tempfile.NamedTemporaryFile(suffix="_secos_9x16_silent.mp4", delete=False) as temporary:
+        tmp_silent = Path(temporary.name)
     ff_pipe = subprocess.Popen(
         [
             "ffmpeg", "-y", "-v", "error",
@@ -1183,7 +1329,7 @@ def render_secos_video_9x16(
             "-s", "1080x1920", "-r", str(fps),
             "-i", "-",
             "-an",
-            "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+            "-c:v", "libx264", "-threads", "2", "-preset", "fast", "-crf", "18",
             "-pix_fmt", "yuv420p",
             str(tmp_silent),
         ],
@@ -1213,6 +1359,7 @@ def render_secos_video_9x16(
                 shaker_v=sv,
                 cam_tl=cam_tl,
                 show_banners=show_banners,
+                performance=performance,
             )
             last_step12 = step12
 
@@ -1260,6 +1407,7 @@ def main() -> int:
     ap.add_argument("--output", default="remakes/secos_9x16_marionete_sangue_latino.mp4")
     ap.add_argument("--fps", type=int, default=24)
     ap.add_argument("--duration", type=float, default=0.0)
+    ap.add_argument("--timeline", type=Path, help="EDL JSON para visemas e movimentos do trio")
     ap.add_argument("--no-banners", action="store_true")
     ap.add_argument("--smoke-only", action="store_true")
     ap.add_argument("--smoke-dir", default="remakes/_smoke_secos_9x16")
@@ -1282,6 +1430,7 @@ def main() -> int:
         fps=args.fps,
         duration_limit=args.duration,
         show_banners=not args.no_banners,
+        timeline=json.loads(args.timeline.read_text(encoding="utf-8")) if args.timeline else None,
     )
     return 0
 

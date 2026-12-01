@@ -33,10 +33,13 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
+import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import numpy as np
@@ -71,6 +74,9 @@ from animate_approved_papercraft import render_animated_music_video  # noqa: E40
 from animate_angra_9x16 import render_angra_video_9x16  # noqa: E402
 from animate_marionette_9x16 import render_marionette_video_9x16  # noqa: E402
 from animate_secos_9x16 import render_secos_video_9x16  # noqa: E402
+from auto_performance import analyze_samples, decode_audio, phonetic_cues, separate_vocals  # noqa: E402
+from frame_sheet import frame_csv_to_performance_cues, lyrics_to_phonetic_visemes, timeline_to_frame_csv  # noqa: E402
+from timeline_export import timeline_to_breakdown, timeline_to_srt  # noqa: E402
 from photo_to_papercraft import photo_to_papercraft  # noqa: E402
 from render_papercraft_mp4 import find_headless_browser, render_video  # noqa: E402
 from render_popup_book_3d import render_popup_book_video  # noqa: E402
@@ -89,6 +95,41 @@ EDL_UNDO_STACK: dict[str, list[list[dict]]] = {}
 WAVEFORM_CACHE: dict[str, dict] = {}
 EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="clonelab-worker")
 ACTIVE_WORKERS = 0
+
+SUPPORTED_SINGERS = ("john", "paul", "george", "ringo", "ney", "joao", "gerson", "andre", "kiko", "rafael", "luis", "marco")
+
+
+def render_banda_vertical(photo: Path | None, audio: Path, output: Path, duration: float, timeline: dict | None) -> Path:
+    master = WS_ROOT / "docs" / "gallery" / "07_frame_mestre_vertical_9x16_beatles.jpg"
+    if photo is not None and photo.resolve() != master.resolve():
+        raise ValueError("Este rig requer o frame mestre vertical 9:16 aprovado; selecione o frame padrão.")
+    return render_marionette_video_9x16(master_9x16=master, audio_path=audio, output_mp4=output, duration=duration, show_banners=False, timeline=timeline)
+
+
+def validate_paper_engine(motor: str) -> None:
+    if motor == "foto_real_papercraft":
+        raise ValueError("Use um Frame Mestre aprovado em papel; o modo de boca sobre foto foi retirado do fluxo principal.")
+
+
+def valid_impact_target(param: dict) -> bool:
+    target = param.get("personagem")
+    if target in (None, "todos"):
+        return True
+    instrument = param.get("instrumento")
+    if instrument == "caixa":
+        return target in {"ringo", "marco"}
+    if instrument == "cordas":
+        return target in {"paul", "george", "john", "joao", "gerson", "kiko", "rafael", "luis"}
+    return target in {"paul", "george", "john", "ney", "joao", "gerson", "andre", "kiko", "rafael", "luis"}
+
+
+def validate_targeted_motion(motor: str, timeline: dict | None) -> None:
+    cues = [item for track in (timeline or {}).get("trilhas", []) if track.get("id") == "performance"
+            for item in track.get("itens", []) if not item.get("oculto")]
+    targeted = any(item.get("tipo") == "impacto" and item.get("param", {}).get("personagem") not in (None, "todos") for item in cues)
+    impact_rig = motor == "clone_impacto" and any(item.get("tipo") == "visema" for item in cues)
+    if targeted and motor not in ("marionete_9x16", "banda_de_papel_2_etapas", "secos_marionete_9x16", "angra_marionete_9x16") and not impact_rig:
+        raise ValueError("Este motor não suporta movimento por personagem; escolha Banda de Papel ou Marionete.")
 
 # Pastas de áudio aprovadas em L:\bibliotecas\SOM (NUNCA inclui prévias cruas com marca d'água Artlist)
 SAFE_SOM_SUBDIRS = ("artlist_limpas", "MUSICAS", "runway_sfx", "artlist_sfx")
@@ -111,11 +152,11 @@ class MEMORYSTATUSEX(ctypes.Structure):
 def discover_vollare_engines() -> list[dict]:
     engines = [
         {"id": "marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Beatles)"},
+        {"id": "banda_de_papel_2_etapas", "label": "Banda de Papel · 2 etapas"},
         {"id": "angra_marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Angra 1993)"},
         {"id": "secos_marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Secos & Molhados 1973)"},
         {"id": "livro_popup_3d", "label": "Livro Pop-Up 3D Multi-Plano (Dobradura 90° + Bokeh)"},
         {"id": "papercraft_cdp", "label": "Palco Banda Completa 2.5D (4 Músicos)"},
-        {"id": "foto_real_papercraft", "label": "Foto Real Inteira 2.5D (Pessoa + Roupa + Fundo)"},
         {"id": "desenho_tinta_retro", "label": "Vollare Tinta & Pino (FK)"},
         {"id": "clone_impacto", "label": "Clone Impacto (Fast Cuts)"},
         {"id": "clone_vollare", "label": "Clone Vollare"},
@@ -126,7 +167,7 @@ def discover_vollare_engines() -> list[dict]:
     if motores_dir.is_dir():
         known = {e["id"] for e in engines}
         for p in sorted(motores_dir.iterdir()):
-            if p.is_dir() and not p.name.startswith("_") and p.name not in known:
+            if p.is_dir() and not p.name.startswith("_") and p.name not in known and p.name != "foto_real_papercraft":
                 engines.append({"id": p.name, "label": f"Vollare · {p.name}"})
     return engines
 
@@ -164,7 +205,7 @@ def get_system_telemetry() -> dict:
 
 
 def init_db() -> None:
-    with DB_LOCK, sqlite3.connect(DB_PATH) as conn:
+    with DB_LOCK, closing(sqlite3.connect(DB_PATH)) as conn, conn:
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS jobs (
@@ -181,17 +222,15 @@ def init_db() -> None:
             )
             """
         )
-        conn.commit()
 
 
 def create_job(name: str, kind: str, detail: str = "") -> int:
     now = time.time()
-    with DB_LOCK, sqlite3.connect(DB_PATH) as conn:
+    with DB_LOCK, closing(sqlite3.connect(DB_PATH)) as conn, conn:
         cur = conn.execute(
             "INSERT INTO jobs (name, kind, status, progress, detail, created_at, updated_at) VALUES (?, ?, 'queued', 0, ?, ?, ?)",
             (name, kind, detail, now, now),
         )
-        conn.commit()
         return int(cur.lastrowid)
 
 
@@ -221,13 +260,12 @@ def update_job(
         fields.append("detail = ?")
         vals.append(detail)
     vals.append(job_id)
-    with DB_LOCK, sqlite3.connect(DB_PATH) as conn:
+    with DB_LOCK, closing(sqlite3.connect(DB_PATH)) as conn, conn:
         conn.execute(f"UPDATE jobs SET {', '.join(fields)} WHERE id = ?", vals)
-        conn.commit()
 
 
 def list_jobs(limit: int = 25) -> list[dict]:
-    with DB_LOCK, sqlite3.connect(DB_PATH) as conn:
+    with DB_LOCK, closing(sqlite3.connect(DB_PATH)) as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute("SELECT * FROM jobs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(r) for r in rows]
@@ -871,6 +909,30 @@ def _fallback_aplicar(edl: dict, ops: list[dict], pedido: str = "") -> tuple[dic
     for op in ops:
         k = op.get("op")
         alvo = op.get("alvo")
+        if k == "adicionar_cue":
+            track = next((t for t in novo["trilhas"] if t.get("id") == "performance"), None)
+            if track is None:
+                track = {"id": "performance", "itens": []}
+                novo["trilhas"].append(track)
+            t0, t1 = op.get("t0"), op.get("t1")
+            param = op.get("param") or {}
+            kind = op.get("tipo")
+            if type(t0) is not int or type(t1) is not int or not (0 <= t0 < t1 <= dur):
+                raise ValueError("Intervalo do cue inválido.")
+            if kind == "visema":
+                if param.get("cantor") not in SUPPORTED_SINGERS or param.get("visema") not in ("X", "A", "B", "C", "D", "E", "F"):
+                    raise ValueError("Cantor ou visema inválido.")
+            elif kind == "impacto":
+                if param.get("instrumento") not in ("bumbo", "caixa", "cordas") or not isinstance(param.get("intensidade"), (int, float)) or not 0 <= param["intensidade"] <= 1:
+                    raise ValueError("Instrumento ou intensidade inválido.")
+                if not valid_impact_target(param):
+                    raise ValueError("Instrumento e personagem não possuem articulação compatível.")
+            else:
+                raise ValueError("Tipo de cue inválido.")
+            cue = {"id": f'cue_{uuid.uuid4().hex[:16]}', "tipo": kind, "t0": t0, "t1": t1, "param": {**param, "manual": True}, "origem": "humano", "travado": False, "oculto": False}
+            track["itens"].append(cue)
+            log.append({"op": k, "alvo": cue["id"], "autor": "humano", "pedido": pedido, "antes": None, "trilha": "performance", "indice": len(track["itens"]) - 1})
+            continue
         found_tr, found_idx, it = None, -1, None
         for tr in novo["trilhas"]:
             for idx, cand in enumerate(tr["itens"]):
@@ -884,7 +946,9 @@ def _fallback_aplicar(edl: dict, ops: list[dict], pedido: str = "") -> tuple[dic
         if it.get("travado"):
             raise ValueError(f"Item travado não pode ser alterado: {alvo}")
         antes = copy.deepcopy(it)
-        if k == "editar_texto":
+        if k == "remover_cue" and found_tr == "performance":
+            next(tr for tr in novo["trilhas"] if tr["id"] == found_tr)["itens"].pop(found_idx)
+        elif k == "editar_texto":
             txt = str(op.get("texto") or "").strip()
             if not txt:
                 raise ValueError("Texto da legenda não pode ser vazio")
@@ -905,6 +969,15 @@ def _fallback_aplicar(edl: dict, ops: list[dict], pedido: str = "") -> tuple[dic
             it["t0"], it["t1"] = t0, t1
         else:
             raise ValueError(f"Operação não suportada: {k}")
+        if found_tr == "performance" and k != "remover_cue":
+            param = it.get("param") or {}
+            if it.get("tipo") == "visema" and (param.get("cantor") not in SUPPORTED_SINGERS or param.get("visema") not in ("X", "A", "B", "C", "D", "E", "F")):
+                raise ValueError("Cantor ou visema inválido.")
+            if it.get("tipo") == "impacto" and (param.get("instrumento") not in ("bumbo", "caixa", "cordas") or not isinstance(param.get("intensidade"), (int, float)) or not 0 <= param["intensidade"] <= 1):
+                raise ValueError("Instrumento ou intensidade inválido.")
+            if it.get("tipo") == "impacto" and not valid_impact_target(param):
+                raise ValueError("Instrumento e personagem não possuem articulação compatível.")
+            it["param"]["manual"] = True
         it["origem"] = "humano"
         log.append({"op": k, "alvo": alvo, "autor": "humano", "pedido": pedido, "antes": antes, "trilha": found_tr, "indice": found_idx})
     novo["historico"] = edl.get("historico", []) + [{k: v for k, v in entry.items() if k != "antes"} for entry in log]
@@ -914,7 +987,20 @@ def _fallback_aplicar(edl: dict, ops: list[dict], pedido: str = "") -> tuple[dic
 def _fallback_desfazer(edl: dict, log: list[dict]) -> dict:
     novo = copy.deepcopy(edl)
     for entry in reversed(log):
+        if entry.get("op") == "substituir_performance":
+            novo["trilhas"] = [tr for tr in novo["trilhas"] if tr["id"] != "performance"]
+            if entry["antes"] is not None:
+                novo["trilhas"].append(entry["antes"])
+            continue
         ant = entry.get("antes")
+        if entry.get("op") == "adicionar_cue":
+            for tr in novo["trilhas"]:
+                tr["itens"] = [item for item in tr["itens"] if item["id"] != entry["alvo"]]
+            continue
+        if entry.get("op") == "remover_cue" and ant:
+            track = next(tr for tr in novo["trilhas"] if tr["id"] == entry["trilha"])
+            track["itens"].insert(entry["indice"], ant)
+            continue
         if not ant:
             continue
         for tr in novo["trilhas"]:
@@ -946,7 +1032,7 @@ def apply_timeline_edl_mutation(bp_id: str, ops: list[dict], lock_changes: list[
 
         # 2. Aplica operações estruturais (`editar_texto`, `ajustar_param`, `redimensionar`, `mover`)
         if ops:
-            if VOLLARE_EDL is not None:
+            if VOLLARE_EDL is not None and not any(t.get("id") == "performance" for t in novo["trilhas"]) and all(op.get("op") not in ("adicionar_cue", "remover_cue") for op in ops):
                 novo, op_logs = VOLLARE_EDL.aplicar(novo, ops, autor="humano", pedido=pedido)
             else:
                 novo, op_logs = _fallback_aplicar(novo, ops, pedido=pedido)
@@ -964,7 +1050,7 @@ def apply_timeline_edl_mutation(bp_id: str, ops: list[dict], lock_changes: list[
                                 it["origem"] = "humano"
                             batch_logs.append({"op": "travar", "alvo": it["id"], "autor": "humano", "antes": antes, "trilha": tr["id"], "indice": 0})
 
-        if VOLLARE_EDL is not None:
+        if VOLLARE_EDL is not None and not any(t.get("id") == "performance" for t in novo["trilhas"]):
             VOLLARE_EDL.validar(novo)
 
         if batch_logs:
@@ -981,12 +1067,12 @@ def undo_timeline_edl(bp_id: str) -> tuple[bool, dict]:
             return False, edl
         last_batch = stack.pop()
         # Usa desfazer oficial quando não há pseudo-op de cadeado; caso contrário restaura snapshots exatos
-        has_lock_op = any(x.get("op") in ("travar", "destravar") for x in last_batch)
-        if VOLLARE_EDL is not None and not has_lock_op:
+        has_lock_op = any(x.get("op") in ("travar", "destravar", "adicionar_cue", "remover_cue", "substituir_performance") for x in last_batch)
+        if VOLLARE_EDL is not None and not has_lock_op and not any(t.get("id") == "performance" for t in edl["trilhas"]):
             restored = VOLLARE_EDL.desfazer(edl, last_batch)
         else:
             restored = _fallback_desfazer(edl, last_batch)
-            if VOLLARE_EDL is not None:
+            if VOLLARE_EDL is not None and not any(t.get("id") == "performance" for t in restored["trilhas"]):
                 VOLLARE_EDL.validar(restored)
         edl_path.write_text(json.dumps(restored, ensure_ascii=False, indent=2), encoding="utf-8")
         return True, restored
@@ -1069,8 +1155,12 @@ def extract_timeline_waveform(bp_id: str, bins: int = 180) -> dict:
 def _worker_render_item(job_id: int, spec: dict) -> None:
     global ACTIVE_WORKERS
     ACTIVE_WORKERS += 1
+    timeline_dir = None
+    render_dir = None
     try:
         motor_name = spec.get("motor") or "papercraft_cdp"
+        validate_paper_engine(motor_name)
+        validate_targeted_motion(motor_name, spec.get("timeline"))
         src_video_rel = spec.get("source_video_rel") or ""
         bp_id = spec.get("blueprint") or ""
 
@@ -1104,6 +1194,13 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 )
 
         breakdown_path = bp_path if bp_path.exists() else None
+        timeline_srt = None
+        if spec.get("timeline"):
+            timeline_dir = tempfile.TemporaryDirectory(prefix="clonelab-timeline-")
+            breakdown_path = Path(timeline_dir.name) / "breakdown.json"
+            breakdown_path.write_text(json.dumps(timeline_to_breakdown(spec["timeline"])), encoding="utf-8")
+            timeline_srt = Path(timeline_dir.name) / "captions.srt"
+            timeline_srt.write_text(timeline_to_srt(spec["timeline"]), encoding="utf-8")
 
         update_job(job_id, status="running", progress=22, detail=f"[{motor_name}] Sincronizando Lip-Sync + Elenco...")
         photo_rel = (spec.get("photo") or "").strip()
@@ -1111,6 +1208,12 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
 
         # Para motores que exigem imagem (foto_real_papercraft, clone_impacto, tinta_e_pino), extrai quadro limpo se photo_path for None
         scene_photo_path = photo_path
+        if scene_photo_path is None and motor_name == "clone_impacto" and any(
+            item.get("tipo") == "visema" and not item.get("oculto")
+            for track in (spec.get("timeline") or {}).get("trilhas", []) if track.get("id") == "performance"
+            for item in track.get("itens", [])
+        ):
+            scene_photo_path = WS_ROOT / "docs" / "gallery" / "07_frame_mestre_vertical_9x16_beatles.jpg"
         if scene_photo_path is None and motor_name in ("foto_real_papercraft", "clone_impacto", "desenho_tinta_retro"):
             fallback = WS_ROOT / "out" / bp_id / "shots" / "shot_002.jpg"
             if not fallback.exists() and src_video_rel and (WS_ROOT / src_video_rel).is_file():
@@ -1133,12 +1236,19 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
         if target_rel:
             cand_out = (WS_ROOT / target_rel).resolve()
             if cand_out.is_relative_to((WS_ROOT / "remakes").resolve()):
-                out_mp4 = cand_out
+                out_mp4 = cand_out.with_name(f"{cand_out.stem}_job{job_id}{cand_out.suffix}")
             else:
                 out_mp4 = WS_ROOT / "remakes" / "clonelab_renders" / f"{vid_id}.mp4"
         else:
             batch_folder = re.sub(r"[^a-zA-Z0-9_-]", "_", spec.get("batch_name") or "clonelab_renders")
-            out_mp4 = WS_ROOT / "remakes" / batch_folder / f"{vid_id}.mp4"
+            out_mp4 = WS_ROOT / "remakes" / batch_folder / f"{vid_id}_job{job_id}.mp4"
+
+        final_mp4 = out_mp4
+        final_mp4.parent.mkdir(parents=True, exist_ok=True)
+        staging_root = WS_ROOT / "remakes" / "_jobs"
+        staging_root.mkdir(parents=True, exist_ok=True)
+        render_dir = tempfile.TemporaryDirectory(prefix=f"job{job_id}-", dir=staging_root)
+        out_mp4 = Path(render_dir.name) / final_mp4.name
 
         title = spec.get("title") or vid_id.replace("_", " ").title()
         raw_lyrics = spec.get("lyrics") or "Palavras ao vento | Clonagem 1080p"
@@ -1149,7 +1259,7 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
         wm_text = str(spec.get("watermark_text") or "").strip()
         wm_pos = str(spec.get("watermark_pos") or "off").strip()
 
-        if bp_path.exists():
+        if bp_path.exists() and not spec.get("timeline"):
             try:
                 build_vollare_edl_from_blueprint(bp_id, title, lyrics_joined)
             except Exception:
@@ -1164,7 +1274,12 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 title=title,
             )
         elif motor_name == "secos_marionete_9x16":
-            master_9x16 = scene_photo_path or (WS_ROOT / "assets" / "frames_aprovacao" / "secos_9x16_banda_de_papel_master.jpg")
+            default_secos = WS_ROOT / "assets" / "frames_aprovacao" / "secos_9x16_banda_de_papel_master.jpg"
+            alt_secos = WS_ROOT / "docs" / "gallery" / "20_frame_mestre_vertical_9x16_secos.jpg"
+            valid_secos = {p.resolve() for p in (default_secos, alt_secos) if p.is_file()}
+            if photo_rel and (scene_photo_path is None or scene_photo_path.resolve() not in valid_secos):
+                raise ValueError("O rig Secos & Molhados requer o frame mestre 9:16 aprovado.")
+            master_9x16 = scene_photo_path or (default_secos if default_secos.is_file() else alt_secos)
             aud_in = audio_path or (WS_ROOT / "inbox" / "secos_e_molhados_sangue_latino.mp4")
             badge_p = WS_ROOT / "assets" / "frames_aprovacao" / "secos_badge_1973.jpg"
             render_secos_video_9x16(
@@ -1173,9 +1288,15 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 output_mp4=out_mp4,
                 badge_path=badge_p if badge_p.is_file() else None,
                 duration_limit=duration,
+                timeline=spec.get("timeline"),
             )
         elif motor_name == "angra_marionete_9x16":
-            master_9x16 = scene_photo_path or (WS_ROOT / "docs" / "gallery" / "11_frame_mestre_vertical_9x16_angra.jpg")
+            default_angra = WS_ROOT / "assets" / "frames_aprovacao" / "angra_9x16_banda_de_papel_master.jpg"
+            alt_angra = WS_ROOT / "docs" / "gallery" / "11_frame_mestre_vertical_9x16_angra.jpg"
+            valid_angra = {p.resolve() for p in (default_angra, alt_angra) if p.is_file()}
+            if photo_rel and (scene_photo_path is None or scene_photo_path.resolve() not in valid_angra):
+                raise ValueError("O rig Angra 1993 requer o frame mestre 9:16 aprovado.")
+            master_9x16 = scene_photo_path or (default_angra if default_angra.is_file() else alt_angra)
             aud_in = audio_path or (WS_ROOT / "inbox" / "angra_wuthering_heights_1993.mp4")
             cover_p = WS_ROOT / "assets" / "frames_aprovacao" / "angels_cry_cover.jpg"
             render_angra_video_9x16(
@@ -1186,7 +1307,9 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 duration_limit=duration,
             )
         elif motor_name == "marionete_9x16":
-            master_9x16 = scene_photo_path or (WS_ROOT / "docs" / "gallery" / "07_frame_mestre_vertical_9x16_beatles.jpg")
+            master_9x16 = WS_ROOT / "docs" / "gallery" / "07_frame_mestre_vertical_9x16_beatles.jpg"
+            if photo_rel and (scene_photo_path is None or scene_photo_path.resolve() != master_9x16.resolve()):
+                raise ValueError("O rig de demonstração requer o frame mestre 9:16 aprovado. Selecione o frame padrão.")
             aud_in = audio_path or (WS_ROOT / "inbox" / "beatles_dont_let_me_down.m4a")
             badge_p = WS_ROOT / "docs" / "gallery" / "01_foto_real_entrada_beatles.jpg"
             render_marionette_video_9x16(
@@ -1195,16 +1318,11 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 output_mp4=out_mp4,
                 real_photo_badge=badge_p if badge_p.is_file() else None,
                 duration=duration,
+                timeline=spec.get("timeline"),
             )
         elif motor_name == "banda_de_papel_2_etapas":
-            master_frame = scene_photo_path or (WS_ROOT / "docs" / "gallery" / "02_frame_mestre_aprovado_beatles.jpg")
             aud_in = audio_path or (WS_ROOT / "inbox" / "beatles_dont_let_me_down.m4a")
-            render_animated_music_video(
-                master_path=master_frame,
-                audio_path=aud_in,
-                output_mp4=out_mp4,
-                duration=duration,
-            )
+            render_banda_vertical(scene_photo_path, aud_in, out_mp4, duration, spec.get("timeline"))
         elif motor_name == "foto_real_papercraft":
             assert scene_photo_path is not None
             render_foto_real_papercraft(
@@ -1215,6 +1333,7 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 title=title,
                 lyrics=lyrics_list,
                 breakdown_path=breakdown_path,
+                timeline=spec.get("timeline"),
             )
         elif motor_name == "clone_impacto":
             assert scene_photo_path is not None
@@ -1226,6 +1345,7 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 title=title,
                 lyrics=lyrics_list,
                 breakdown_path=breakdown_path,
+                timeline=spec.get("timeline"),
             )
         elif motor_name == "desenho_tinta_retro":
             assert scene_photo_path is not None
@@ -1237,6 +1357,7 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 title=title,
                 lyrics=lyrics_list,
                 breakdown_path=breakdown_path,
+                timeline=spec.get("timeline"),
             )
         else:
             render_video(
@@ -1248,7 +1369,9 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 lyrics=lyrics_list,
                 breakdown_path=breakdown_path,
                 instrument=instrument,
+                srt_path=timeline_srt,
                 engine="auto",
+                timeline=spec.get("timeline"),
             )
 
         if wm_text and wm_pos != "off":
@@ -1257,8 +1380,10 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
 
         update_job(job_id, progress=88, detail="Masterizando -14 LUFS (TP -1.5 dBTP) & rodando Vollare QA...")
         norm_mp4 = out_mp4.with_name(f"{out_mp4.stem}_master.mp4")
-        subprocess.run(
-            [
+        normalize_result = None
+        if motor_name not in ("marionete_9x16", "secos_marionete_9x16", "angra_marionete_9x16"):
+            normalize_result = subprocess.run(
+                [
                 "ffmpeg",
                 "-y",
                 "-i",
@@ -1272,16 +1397,15 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 "-b:a",
                 "192k",
                 str(norm_mp4),
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        if norm_mp4.exists() and norm_mp4.stat().st_size > 1000:
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        if normalize_result is not None and normalize_result.returncode == 0 and norm_mp4.exists() and norm_mp4.stat().st_size > 1000:
             norm_mp4.replace(out_mp4)
 
         qc_score, qc_msg = run_qc_probe(out_mp4, duration)
-        ensure_video_thumb(out_mp4)
-        rel_out = out_mp4.relative_to(WS_ROOT).as_posix()
+        rel_out = final_mp4.relative_to(WS_ROOT).as_posix()
 
         clone_manifest = {
             "id": out_mp4.stem,
@@ -1301,11 +1425,18 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
             "updated_at": int(time.time()),
         }
         out_mp4.with_suffix(".clone.json").write_text(json.dumps(clone_manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        out_mp4.with_suffix(".clone.json").replace(final_mp4.with_suffix(".clone.json"))
+        out_mp4.replace(final_mp4)
+        ensure_video_thumb(final_mp4)
 
         update_job(job_id, status="done", progress=100, output_rel=rel_out, qc_score=qc_score, detail=qc_msg)
     except Exception as exc:
         update_job(job_id, status="failed", detail=str(exc)[:180])
     finally:
+        if render_dir is not None:
+            render_dir.cleanup()
+        if timeline_dir is not None:
+            timeline_dir.cleanup()
         ACTIVE_WORKERS = max(0, ACTIVE_WORKERS - 1)
 
 
@@ -1437,9 +1568,45 @@ class CloneLabHandler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, 400)
             return
+        if parsed.path == "/api/frame-sheet":
+            qs = urllib.parse.parse_qs(parsed.query)
+            bp_id = (qs.get("blueprint") or ["abandadepapel"])[0]
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", bp_id):
+                self._send_json({"ok": False, "error": "Blueprint inválido."}, 400)
+                return
+            try:
+                _, edl_obj = load_or_create_edl(bp_id)
+                csv_body = timeline_to_frame_csv(edl_obj).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{bp_id}_quadros.csv"')
+                self.send_header("Content-Length", str(len(csv_body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(csv_body)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
         if parsed.path.startswith("/files/"):
             rel = urllib.parse.unquote(parsed.path[len("/files/") :])
-            self._serve_file(WS_ROOT / rel, WS_ROOT)
+            media = Path(rel)
+            scopes = {
+                "assets": {".png", ".jpg", ".jpeg", ".webp", ".mkv"},
+                "inbox": {".mp4", ".mov", ".mkv", ".webm", ".mp3", ".wav", ".m4a", ".ogg"},
+                "remakes": {".mp4", ".jpg", ".png", ".json"},
+                "out": {".jpg", ".png", ".html"},
+            }
+            if len(media.parts) < 2 or media.suffix.lower() not in scopes.get(media.parts[0], set()):
+                self.send_error(404)
+                return
+            if media.parts[0] == "remakes" and any(part.startswith("_") for part in media.parts[1:-1] if part != "_thumbs"):
+                self.send_error(404)
+                return
+            if media.suffix.lower() == ".json" and not media.name.endswith(".vollare.edl.json"):
+                self.send_error(404)
+                return
+            scope = WS_ROOT / media.parts[0]
+            self._serve_file(scope.joinpath(*media.parts[1:]), scope)
             return
         if parsed.path.startswith("/ext/papercraft/") and PAPERCRAFT_LIB.is_dir():
             rel = urllib.parse.unquote(parsed.path[len("/ext/papercraft/") :])
@@ -1447,13 +1614,44 @@ class CloneLabHandler(BaseHTTPRequestHandler):
             return
         if parsed.path.startswith("/ext/som/") and SOM_LIB.is_dir():
             rel = urllib.parse.unquote(parsed.path[len("/ext/som/") :])
-            self._serve_file(SOM_LIB / rel, SOM_LIB)
+            media = Path(rel)
+            if len(media.parts) < 2 or media.parts[0] not in SAFE_SOM_SUBDIRS or media.suffix.lower() not in {".wav", ".mp3", ".flac", ".m4a", ".ogg"}:
+                self.send_error(404)
+                return
+            scope = SOM_LIB / media.parts[0]
+            self._serve_file(scope.joinpath(*media.parts[1:]), scope)
             return
         self.send_error(404, "Rota não encontrada")
 
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
-        length = int(self.headers.get("Content-Length") or 0)
+        expected_origin = f"http://127.0.0.1:{self.server.server_port}"
+        if self.headers.get("Host") != expected_origin.removeprefix("http://") or self.headers.get("Origin") != expected_origin:
+            self.send_error(403)
+            return
+        category = (self.headers.get("X-Category") or "photo").lower()
+        if parsed.path == "/api/upload" and category not in {"photo", "audio", "video"}:
+            self.send_error(400)
+            return
+        declared = self.headers.get_all("Content-Length") or []
+        if len(declared) != 1 or not re.fullmatch(r"[0-9]{1,10}", declared[0]) or self.headers.get("Transfer-Encoding"):
+            self.send_error(400)
+            return
+        length = int(declared[0])
+        maximum = (32 * 1024 * 1024 if category == "photo" else 512 * 1024 * 1024) if parsed.path == "/api/upload" else 256 * 1024
+        if length > maximum:
+            self.send_error(413)
+            return
+        if parsed.path == "/api/upload":
+            filename = urllib.parse.unquote(self.headers.get("X-Filename") or "")
+            media_types = {
+                "photo": {".png", ".jpg", ".jpeg", ".webp"},
+                "audio": {".mp3", ".wav", ".m4a", ".ogg"},
+                "video": {".mp4", ".mov", ".mkv", ".webm"},
+            }
+            if Path(filename).suffix.lower() not in media_types[category]:
+                self.send_error(415)
+                return
         raw_body = self.rfile.read(length) if length > 0 else b""
 
         if parsed.path == "/api/upload":
@@ -1488,6 +1686,87 @@ class CloneLabHandler(BaseHTTPRequestHandler):
 
         payload = json.loads(raw_body.decode("utf-8") or "{}")
 
+        if parsed.path == "/api/analyze-performance":
+            bp_id = payload.get("blueprint") or ""
+            if not isinstance(bp_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", bp_id):
+                self._send_json({"ok": False, "error": "Blueprint inválido."}, 400)
+                return
+            audio = resolve_media_rel(payload.get("audio") or "")
+            voice_rel = payload.get("vocals") or ""
+            voice = resolve_media_rel(voice_rel) if voice_rel else None
+            singer = payload.get("singer") or "john"
+            if singer not in SUPPORTED_SINGERS:
+                self._send_json({"ok": False, "error": "Cantor inválido."}, 400)
+                return
+            if audio is None or (voice_rel and voice is None):
+                self._send_json({"ok": False, "error": "Áudio ou faixa vocal não encontrado."}, 400)
+                return
+            try:
+                with EDL_LOCK:
+                    _, original = load_or_create_edl(bp_id)
+                    signature = hashlib.sha256(json.dumps(original, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+                fps = int(original.get("fps", 24))
+                if fps < 1 or fps > 120:
+                    raise ValueError("Duração ou FPS inválido.")
+                duration = min(180.0, original["duracao_quadros"] / fps)
+                if duration <= 0:
+                    raise ValueError("Duração ou FPS inválido.")
+                samples = decode_audio(audio, duration)
+                with tempfile.TemporaryDirectory(prefix="clonelab-stems-") as stem_dir:
+                    separate = bool(payload.get("separate", False))
+                    use_lyrics = bool(payload.get("lyrics_phonetics", False))
+                    voice_path = separate_vocals(audio, duration, Path(stem_dir)) if separate and voice is None else voice
+                    vocal_cues = phonetic_cues(voice_path, duration, fps, singer) if voice_path else None
+                    if vocal_cues is None and use_lyrics:
+                        caps = next((t.get("itens", []) for t in original.get("trilhas", []) if t.get("id") == "legendas"), [])
+                        vocal_cues = lyrics_to_phonetic_visemes(caps, fps, singer, int(original["duracao_quadros"]))
+                    vocal_samples = decode_audio(voice_path, duration) if voice_path and vocal_cues is None else None
+                    generated = analyze_samples(samples, 16000, fps, singer, vocal_samples)
+                    if vocal_cues is not None:
+                        generated.extend(vocal_cues)
+                with EDL_LOCK:
+                    path, current = load_or_create_edl(bp_id)
+                    current_signature = hashlib.sha256(json.dumps(current, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+                    if current_signature != signature:
+                        self._send_json({"ok": False, "error": "A timeline mudou durante a análise. Refaça a análise."}, 409)
+                        return
+                    track = next((t for t in current["trilhas"] if t.get("id") == "performance"), None)
+                    before = copy.deepcopy(track)
+                    if track is None:
+                        track = {"id": "performance", "itens": []}
+                        current["trilhas"].append(track)
+                    preserved = [item for item in track["itens"] if item.get("travado") or item.get("param", {}).get("manual", True)]
+                    for cue in generated:
+                        if cue["t0"] >= current["duracao_quadros"]:
+                            continue
+                        cue["t1"] = min(cue["t1"], current["duracao_quadros"])
+                        key = "cantor" if cue["tipo"] == "visema" else "instrumento"
+                        if any(item.get("tipo") == cue["tipo"] and item.get("param", {}).get(key) == cue["param"].get(key)
+                               and item["t0"] < cue["t1"] and cue["t0"] < item["t1"] for item in preserved):
+                            continue
+                        track_item = {**cue, "id": f'cue_{uuid.uuid4().hex[:16]}', "origem": "gerado", "travado": False, "oculto": False}
+                        preserved.append(track_item)
+                    track["itens"] = sorted(preserved, key=lambda item: (item["t0"], item["t1"]))
+                    current.setdefault("historico", []).append({"op": "substituir_performance", "autor": "automatico"})
+                    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as temp:
+                        temp_path = Path(temp.name)
+                        json.dump(current, temp, ensure_ascii=False, indent=2)
+                    try:
+                        temp_path.replace(path)
+                    finally:
+                        temp_path.unlink(missing_ok=True)
+                    EDL_UNDO_STACK.setdefault(bp_id, []).append([{"op": "substituir_performance", "antes": before}])
+                mode_lbl = (
+                    "fonetica_letra"
+                    if (use_lyrics and not voice_path and vocal_cues is not None)
+                    else ("rhubarb_fonetico" if vocal_cues is not None else ("energia_vocal" if voice_path else "sem_faixa_vocal"))
+                )
+                self._send_json({"ok": True, "edl": current, "undo_depth": len(EDL_UNDO_STACK[bp_id]),
+                                 "generated": len(generated), "vocal_mode": mode_lbl})
+            except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
+            return
+
         if parsed.path == "/api/rvm-cutout":
             video_rel = payload.get("video_rel") or ""
             vid_path = resolve_media_rel(video_rel)
@@ -1519,6 +1798,50 @@ class CloneLabHandler(BaseHTTPRequestHandler):
             lines = [x.strip() for x in lyrics_raw.split("|") if x.strip()]
             words = align_phonetic_lipsync(aud_path, lines, duration)
             self._send_json({"ok": True, "words_count": len(words), "words": words})
+            return
+
+        if parsed.path == "/api/frame-sheet":
+            bp_id = payload.get("blueprint") or "abandadepapel"
+            csv_text = payload.get("csv") or ""
+            if not isinstance(bp_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", bp_id):
+                self._send_json({"ok": False, "error": "Blueprint inválido."}, 400)
+                return
+            try:
+                imported_cues = frame_csv_to_performance_cues(str(csv_text))
+                with EDL_LOCK:
+                    path, current = load_or_create_edl(bp_id)
+                    dur = int(current.get("duracao_quadros") or 0)
+                    for cue in imported_cues:
+                        if cue["t0"] < 0 or cue["t1"] > dur or cue["t0"] >= cue["t1"]:
+                            raise ValueError("Intervalo da planilha fora da duração da timeline.")
+                        if cue["tipo"] == "visema" and cue["param"]["cantor"] not in SUPPORTED_SINGERS:
+                            raise ValueError("Cantor inválido na planilha.")
+                        if cue["tipo"] == "impacto" and not valid_impact_target(cue["param"]):
+                            raise ValueError("Alvo de movimento incompatível na planilha.")
+                    track = next((t for t in current["trilhas"] if t.get("id") == "performance"), None)
+                    before = copy.deepcopy(track)
+                    if track is None:
+                        track = {"id": "performance", "itens": []}
+                        current["trilhas"].append(track)
+                    locked = [item for item in track["itens"] if item.get("travado")]
+                    rebuilt = list(locked)
+                    for cue in imported_cues:
+                        rebuilt.append(
+                            {
+                                **cue,
+                                "id": f"cue_{uuid.uuid4().hex[:16]}",
+                                "origem": "humano",
+                                "travado": False,
+                                "oculto": False,
+                            }
+                        )
+                    track["itens"] = sorted(rebuilt, key=lambda item: (item["t0"], item["t1"]))
+                    current.setdefault("historico", []).append({"op": "substituir_performance", "autor": "planilha_csv"})
+                    path.write_text(json.dumps(current, ensure_ascii=False, indent=2), encoding="utf-8")
+                    EDL_UNDO_STACK.setdefault(bp_id, []).append([{"op": "substituir_performance", "antes": before}])
+                self._send_json({"ok": True, "edl": current, "imported": len(imported_cues), "undo_depth": len(EDL_UNDO_STACK[bp_id])})
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, 400)
             return
 
         if parsed.path == "/api/edl-op":
@@ -1642,6 +1965,19 @@ class CloneLabHandler(BaseHTTPRequestHandler):
                 "watermark_pos": payload.get("watermark_pos") or "off",
                 "duration": float(payload.get("duration") or 8.0),
             }
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", spec["blueprint"]):
+                self._send_json({"ok": False, "error": "Identificador de blueprint inválido."}, 400)
+                return
+            edl_path = WS_ROOT / "remakes" / "edl_exports" / f'{spec["blueprint"]}.vollare.edl.json'
+            blueprint_path = WS_ROOT / "out" / spec["blueprint"] / "breakdown.json"
+            if edl_path.is_file() or blueprint_path.is_file():
+                try:
+                    with EDL_LOCK:
+                        _, timeline = load_or_create_edl(spec["blueprint"])
+                        spec["timeline"] = copy.deepcopy(timeline)
+                except Exception as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, 400)
+                    return
             jid = create_job(f"REFAZER · {Path(clone_rel).name[:20]}", "REBUILD_SYNC", "Recalculando Lip-Sync + Música + Marca d'água...")
             EXECUTOR.submit(_worker_render_item, jid, spec)
             self._send_json({"ok": True, "job_id": jid, "clone_rel": clone_rel})
@@ -1669,7 +2005,7 @@ class CloneLabHandler(BaseHTTPRequestHandler):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Servidor Local CLONE VIDEO LAB Control Center.")
-    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--host", default="127.0.0.1", choices=["127.0.0.1"])
     parser.add_argument("--port", type=int, default=8795)
     args = parser.parse_args()
 

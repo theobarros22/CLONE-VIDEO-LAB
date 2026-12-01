@@ -32,6 +32,7 @@ import math
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from photo_to_papercraft import extract_full_photo_papercraft_layers, photo_to_papercraft
+from animate_marionette_9x16 import render_marionette_video_9x16
+from timeline_export import items as timeline_items
 
 VOLLARE_ROOT = Path(os.environ.get("VOLLARE_ROOT", r"L:\vollare-studio"))
 
@@ -424,6 +427,197 @@ def _read_cut_times(breakdown_path: Path | None, duration: float) -> list[float]
     return [round(i * step, 3) for i in range(max(1, int(duration // step) + 1)) if i * step < duration - 0.2]
 
 
+_PAPER_VISEME_RADII = {
+    "B": (0.36, 0.11),
+    "C": (0.41, 0.26),
+    "D": (0.48, 0.43),
+    "E": (0.29, 0.38),
+    "F": (0.24, 0.24),
+}
+_VISUAL_IMPACTS = ("bumbo", "caixa", "cordas")
+_VISEME_SINGERS = ("john", "paul", "george", "ringo")
+_VisemeSpan = tuple[int, int, str, bool, str]
+_ImpactSpan = tuple[int, int, str, float, bool]
+
+
+def _timeline_fps(timeline: dict[str, Any], render_fps: int) -> float:
+    rate = float(timeline.get("fps", render_fps))
+    if not math.isfinite(rate) or rate <= 0:
+        raise ValueError("FPS inválido na timeline.")
+    return rate
+
+
+def _performance_intervals(
+    timeline: dict[str, Any] | None, render_fps: int,
+) -> tuple[list[_VisemeSpan] | None, list[_ImpactSpan]]:
+    # None deixa a boca no modo legado. Uma trilha de visemas vazia após
+    # filtrar cues ocultos representa silêncio editorial.
+    visemes: list[_VisemeSpan] | None = None
+    impacts: list[_ImpactSpan] = []
+    if timeline is None:
+        return visemes, impacts
+    rate = _timeline_fps(timeline, render_fps)
+    for cue in timeline_items(timeline, "performance"):
+        kind = cue.get("tipo")
+        if kind == "visema" and visemes is None:
+            visemes = []
+        if cue.get("oculto") or kind not in ("visema", "impacto"):
+            continue
+        start = math.ceil(cue["t0"] * render_fps / rate)
+        end = math.ceil(cue["t1"] * render_fps / rate)
+        if start >= end:
+            continue
+        param = cue.get("param") or {}
+        if kind == "visema":
+            shape = param.get("visema")
+            if (
+                param.get("cantor") in _VISEME_SINGERS
+                and isinstance(shape, str)
+                and (shape in ("X", "A") or shape in _PAPER_VISEME_RADII)
+            ):
+                assert visemes is not None
+                visemes.append((start, end, shape, bool(param.get("manual") or cue.get("travado") or cue.get("origem") == "humano"), param["cantor"]))
+        else:
+            instrument = param.get("instrumento")
+            strength = param.get("intensidade")
+            if instrument in _VISUAL_IMPACTS and isinstance(strength, (int, float)) and 0.0 <= strength <= 1.0:
+                impacts.append((start, end, instrument, float(strength), bool(param.get("manual") or cue.get("travado") or cue.get("origem") == "humano")))
+    return visemes, impacts
+
+
+def _active_viseme(intervals: list[_VisemeSpan] | None, frame: int, singer: str | None = None) -> str | None:
+    if intervals is None:
+        return None
+    # Tinta e Foto têm uma boca. Cues manuais vencem e, em empate, o
+    # início mais recente prevalece para manter uma única pose por quadro.
+    active = max(
+        (cue for cue in reversed(intervals) if cue[0] <= frame < cue[1] and (singer is None or cue[4] == singer)),
+        key=lambda cue: (cue[3], cue[0]),
+        default=None,
+    )
+    return active[2] if active else "X"
+
+
+def _mapped_face_mouths(faces: list[dict], mapping: dict) -> dict[str, tuple[tuple[float, float], float]]:
+    if not isinstance(mapping, dict):
+        raise ValueError("O mapeamento de personagens deve ser um objeto.")
+    result = {}
+    used = set()
+    for singer, index in mapping.items():
+        if singer not in _VISEME_SINGERS or type(index) is not int or index < 0 or index >= len(faces) or index in used:
+            raise ValueError("Mapeamento de personagens inválido ou repetido.")
+        used.add(index)
+        face = faces[index]
+        result[singer] = (tuple(face["mouth"]), float(face["mouth_w"]))
+    return result
+
+
+def _active_impacts(intervals: list[_ImpactSpan], frame: int) -> tuple[float, float, float]:
+    if not intervals:
+        return 0.0, 0.0, 0.0
+    levels = dict.fromkeys(_VISUAL_IMPACTS, 0.0)
+    priorities = dict.fromkeys(_VISUAL_IMPACTS, -1)
+    for start, end, instrument, strength, manual in intervals:
+        if start <= frame < end:
+            if int(manual) > priorities[instrument]:
+                levels[instrument], priorities[instrument] = strength, int(manual)
+            elif int(manual) == priorities[instrument]:
+                levels[instrument] = max(levels[instrument], strength)
+    return levels["bumbo"], levels["caixa"], levels["cordas"]
+
+
+def _draw_paper_viseme(
+    canvas: Image.Image, draw: ImageDraw.ImageDraw, x: int, y: int, mouth_width: float,
+    viseme: str, ink: tuple[int, int, int],
+) -> None:
+    mask_x = max(5, round(mouth_width * 0.57))
+    mask_y = max(4, round(mouth_width * 0.38))
+    skin = canvas.getpixel((
+        min(canvas.width - 1, max(0, x)),
+        min(canvas.height - 1, max(0, y - mask_y - 3)),
+    ))
+    draw.ellipse((x - mask_x, y - mask_y, x + mask_x, y + mask_y), fill=skin)
+    radii = _PAPER_VISEME_RADII.get(viseme)
+    if radii is None:
+        half_line = max(3, round(mouth_width * (0.36 if viseme == "A" else 0.31)))
+        draw.line((x - half_line, y, x + half_line, y), fill=ink, width=max(2, round(mouth_width * 0.045)))
+        return
+    radius_x = max(2, round(mouth_width * radii[0]))
+    radius_y = max(2, round(mouth_width * radii[1]))
+    draw.ellipse((x - radius_x, y - radius_y, x + radius_x, y + radius_y), fill=ink)
+    if viseme in ("C", "D"):
+        tongue_width = max(1, round(radius_x * 0.58))
+        draw.ellipse(
+            (x - tongue_width, y + radius_y // 4, x + tongue_width, y + radius_y * 3 // 4),
+            fill=(180, 85, 77),
+        )
+
+
+def _caption_intervals(
+    timeline: dict[str, Any] | None, render_fps: int,
+) -> list[tuple[int, int, str]] | None:
+    if timeline is None:
+        return None
+    timeline_fps = _timeline_fps(timeline, render_fps)
+
+    intervals = []
+    for item in timeline_items(timeline, "legendas"):
+        text = (item.get("param") or {}).get("texto")
+        if item.get("oculto") or not isinstance(text, str) or not text.strip():
+            continue
+        # A pose pode estar em 12 fps, mas a legenda é amostrada no quadro bruto.
+        start = math.ceil(item["t0"] * render_fps / timeline_fps)
+        end = math.ceil(item["t1"] * render_fps / timeline_fps)
+        if start < end:
+            intervals.append((start, end, text.strip()))
+    return intervals
+
+
+def _edited_caption_at(intervals: list[tuple[int, int, str]], frame: int) -> str:
+    return "\n".join(text for start, end, text in intervals if start <= frame < end)
+
+
+def _draw_edited_caption(
+    draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    width: int, top: int, color: tuple[int, int, int], background: tuple[int, int, int],
+    outline: tuple[int, int, int] | None = None,
+) -> None:
+    max_width = width - 192
+    lines = []
+    for paragraph in text.splitlines():
+        line = ""
+        for word in paragraph.split():
+            candidate = f"{line} {word}" if line else word
+            if line and draw.textlength(candidate, font=font) > max_width:
+                lines.append(line)
+                line = word
+            else:
+                line = candidate
+        lines.append(line)
+    wrapped = "\n".join(lines)
+    spacing = 8
+    left, upper, right, lower = draw.multiline_textbbox(
+        (0, 0), wrapped, font=font, spacing=spacing, align="center",
+    )
+    if isinstance(font, ImageFont.FreeTypeFont):
+        scale = min(1.0, max_width / max(1, right - left), (1760 - top) / max(1, lower - upper))
+        if scale < 1.0:
+            font = font.font_variant(size=max(1, int(font.size * scale)))
+            spacing = max(1, int(spacing * scale))
+            left, upper, right, lower = draw.multiline_textbbox(
+                (0, 0), wrapped, font=font, spacing=spacing, align="center",
+            )
+    text_width, text_height = right - left, lower - upper
+    x = (width - text_width) / 2
+    draw.rounded_rectangle(
+        (x - 28, top - 16, x + text_width + 28, top + text_height + 16),
+        radius=12, fill=background, outline=outline, width=3,
+    )
+    draw.multiline_text(
+        (x - left, top - upper), wrapped, fill=color, font=font, spacing=spacing, align="center",
+    )
+
+
 def render_clone_impacto(
     *,
     photo_path: Path,
@@ -433,14 +627,30 @@ def render_clone_impacto(
     title: str,
     lyrics: list[str],
     breakdown_path: Path | None = None,
+    timeline: dict[str, Any] | None = None,
 ) -> Path:
     """Renderiza vídeo vertical 1080x1920 @ 24fps no estilo Clone Impacto (cortes + glitch + legenda ativa)."""
+    if any(item.get("tipo") == "visema" and not item.get("oculto") for item in timeline_items(timeline or {}, "performance")):
+        master = Path(__file__).resolve().parents[1] / "docs/gallery/07_frame_mestre_vertical_9x16_beatles.jpg"
+        if photo_path.resolve() != master.resolve() or audio_path is None:
+            raise ValueError("Clone Impacto não suporta visemas nesta imagem; use o frame mestre vertical aprovado e uma música.")
+        output_mp4.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="clonelab-impact-") as temp:
+            rig_video = Path(temp) / "rig.mp4"
+            render_marionette_video_9x16(master_9x16=master, audio_path=audio_path, output_mp4=rig_video,
+                                         duration=duration, show_banners=False, timeline=timeline)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(rig_video),
+                            "-vf", "eq=contrast=1.08:saturation=0.92", "-c:v", "libx264", "-preset", "veryfast",
+                            "-crf", "18", "-c:a", "copy", str(output_mp4)], check=True)
+        return output_mp4
     w, h, fps = 1080, 1920, 24
     total_frames = max(24, int(round(duration * fps)))
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
 
     cuts = _read_cut_times(breakdown_path, duration)
-    aligned_words = align_phonetic_lipsync(audio_path, lyrics, duration)
+    caption_intervals = _caption_intervals(timeline, fps)
+    _, impact_intervals = _performance_intervals(timeline, fps)
+    aligned_words = align_phonetic_lipsync(audio_path, lyrics, duration) if caption_intervals is None else []
 
     src_img = Image.open(photo_path).convert("RGB")
     iw, ih = src_img.size
@@ -476,6 +686,8 @@ def render_clone_impacto(
             "-",
             "-c:v",
             "libx264",
+            "-threads",
+            "2",
             "-preset",
             "veryfast",
             "-crf",
@@ -502,11 +714,12 @@ def render_clone_impacto(
 
         # Soco de zoom no corte + Ken Burns alternado por plano (anti-watermark)
         punch = 0.11 * math.exp(-dt_cut * 9.0)
-        zoom = 1.0 + punch + 0.04 * (dt_cut / 2.5)
+        kick, snare, strings = _active_impacts(impact_intervals, f_idx)
+        zoom = 1.0 + punch + 0.04 * (dt_cut / 2.5) + 0.075 * kick + 0.045 * snare + 0.03 * strings
         cw_crop = min(nw, max(320, int(w / zoom)))
         ch_crop = min(nh, max(560, int(h / zoom)))
-        pan_x = int((nw - cw_crop) * (0.5 + 0.22 * math.sin(shot_idx * 1.9)))
-        pan_y = int((nh - ch_crop) * (0.42 + 0.15 * math.cos(shot_idx * 1.3)))
+        pan_x = int((nw - cw_crop) * (0.5 + 0.22 * math.sin(shot_idx * 1.9) + 0.06 * strings))
+        pan_y = int((nh - ch_crop) * (0.42 + 0.15 * math.cos(shot_idx * 1.3) + 0.04 * snare))
         crop = base_big[pan_y : pan_y + ch_crop, pan_x : pan_x + cw_crop]
         frame = cv2.resize(crop, (w, h), interpolation=cv2.INTER_LINEAR)
 
@@ -539,7 +752,12 @@ def render_clone_impacto(
             dr.rectangle((56, 162, 68, 274), fill=(255, 226, 26))
             dr.text((88, 182), title.upper()[:24], fill=(255, 255, 255), font=font_title)
 
-        # Legenda máquina de escrever ancorada na palavra ativa
+        if caption_intervals is not None:
+            caption = _edited_caption_at(caption_intervals, f_idx)
+            if caption:
+                _draw_edited_caption(dr, caption, font_cap, w, 1455, (255, 226, 26), (8, 11, 16), (44, 64, 89))
+
+        # Legenda máquina de escrever ancorada na palavra ativa (modo legado).
         active = next((it for it in aligned_words if it["start"] <= t <= it["end"] + 0.18), None)
         if active is None and aligned_words:
             past = [it for it in aligned_words if it["start"] <= t]
@@ -596,6 +814,7 @@ def render_tinta_e_pino(
     title: str,
     lyrics: list[str],
     breakdown_path: Path | None = None,
+    timeline: dict[str, Any] | None = None,
 ) -> Path:
     """Renderiza vídeo 1080x1920 @ 24fps (cadência 12fps) no estilo Vollare Tinta & Pino."""
     w, h, fps = 1080, 1920, 24
@@ -603,7 +822,12 @@ def render_tinta_e_pino(
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
 
     cuts = _read_cut_times(breakdown_path, duration)
-    aligned_words = align_phonetic_lipsync(audio_path, lyrics, duration)
+    caption_intervals = _caption_intervals(timeline, fps)
+    viseme_intervals, impact_intervals = _performance_intervals(timeline, fps)
+    singer = (timeline or {}).get("personagem_tinta")
+    if singer is not None and singer not in _VISEME_SINGERS:
+        raise ValueError("Personagem Tinta inválido.")
+    aligned_words = align_phonetic_lipsync(audio_path, lyrics, duration) if viseme_intervals is None else []
 
     # Gera cabeça recortada estilo papel/nanquim
     tmp_head = output_mp4.parent / f"_{output_mp4.stem}_tinta_head.png"
@@ -654,6 +878,8 @@ def render_tinta_e_pino(
             "-",
             "-c:v",
             "libx264",
+            "-threads",
+            "2",
             "-preset",
             "veryfast",
             "-crf",
@@ -703,8 +929,10 @@ def render_tinta_e_pino(
         dr.text((84, 88), title.upper()[:26], fill=ink, font=font_hdr)
 
         # Movimento FK sincronizado ao tempo e plano
-        bob = int(10 * math.sin(step_idx * 0.65))
-        tilt = 3.5 * math.sin(step_idx * 0.42 + shot_idx)
+        kick, snare, strings = _active_impacts(impact_intervals, f_idx)
+        viseme = _active_viseme(viseme_intervals, f_idx, singer)
+        bob = int(10 * math.sin(step_idx * 0.65)) + round(15 * kick)
+        tilt = 3.5 * math.sin(step_idx * 0.42 + shot_idx) + 4.0 * snare
         cx, torso_y = w // 2, 920 + bob
 
         # Sombra e tronco trapézio em papel/nanquim
@@ -717,11 +945,11 @@ def render_tinta_e_pino(
 
         # Braços FK de 2 segmentos com bailarinas de latão
         speaking_word = next((it for it in aligned_words if it["start"] <= t <= it["end"]), None)
-        energy_boost = 0.42 if speaking_word else 0.12
+        energy_boost = 0.42 if speaking_word or viseme in _PAPER_VISEME_RADII else 0.12
         la1 = math.radians(122 + 18 * math.sin(step_idx * 0.55) * (1 + energy_boost))
-        la2 = math.radians(-58 - 24 * abs(math.cos(step_idx * 0.55)))
+        la2 = math.radians(-58 - 24 * abs(math.cos(step_idx * 0.55)) - 17 * snare)
         ra1 = math.radians(58 - 22 * math.cos(step_idx * 0.60) * (1 + energy_boost))
-        ra2 = math.radians(54 + 26 * abs(math.sin(step_idx * 0.60)))
+        ra2 = math.radians(54 + 26 * abs(math.sin(step_idx * 0.60)) + 22 * strings)
         _draw_fk_limb(dr, cx - 142, torso_y + 26, la1, la2)
         _draw_fk_limb(dr, cx + 142, torso_y + 26, ra1, ra2)
 
@@ -736,8 +964,10 @@ def render_tinta_e_pino(
         # Boca 12Hz sincronizada às vogais sobre a coordenada facial detectada
         mx = int(hx0 + rot_head.width * float(head_meta.get("mouth_x_norm", 0.5)))
         my = int(hy0 + rot_head.height * float(head_meta.get("mouth_y_norm", 0.69)))
-        pulse_open = speaking_word is not None and (step_idx % 2 == 0)
-        if pulse_open and speaking_word is not None:
+        if viseme is not None:
+            mouth_width = min(56.0, rot_head.width * float(head_meta.get("mouth_width_norm", 0.2)))
+            _draw_paper_viseme(canvas, dr, mx, my, mouth_width, viseme, ink)
+        elif speaking_word is not None and step_idx % 2 == 0:
             m_kind = speaking_word["mouth"]
             mw_r = 26 if m_kind != "OH" else 18
             mh_r = 20 if m_kind in ("AH", "OH") else 11
@@ -752,17 +982,22 @@ def render_tinta_e_pino(
         fin_dr = ImageDraw.Draw(fin_im)
 
         # Legenda amarela nítida `#FFE21A` pós-grade
-        cur_w = speaking_word
-        if cur_w is None and aligned_words:
-            prevs = [it for it in aligned_words if it["start"] <= t]
-            cur_w = prevs[-1] if prevs else aligned_words[0]
-        if cur_w is not None:
-            line_str = " ".join(it["word"] for it in aligned_words if it["line"] == cur_w["line"]).upper()[:34]
-            bbox = fin_dr.textbbox((0, 0), line_str, font=font_cap)
-            tw_l = bbox[2] - bbox[0]
-            tx0 = (w - tw_l) // 2
-            fin_dr.rounded_rectangle((tx0 - 28, 1510, tx0 + tw_l + 28, 1606), radius=12, fill=(24, 18, 15))
-            fin_dr.text((tx0, 1528), line_str, fill=(255, 226, 26), font=font_cap)
+        if caption_intervals is None:
+            cur_w = speaking_word
+            if cur_w is None and aligned_words:
+                prevs = [it for it in aligned_words if it["start"] <= t]
+                cur_w = prevs[-1] if prevs else aligned_words[0]
+            if cur_w is not None:
+                line_str = " ".join(it["word"] for it in aligned_words if it["line"] == cur_w["line"]).upper()[:34]
+                bbox = fin_dr.textbbox((0, 0), line_str, font=font_cap)
+                tw_l = bbox[2] - bbox[0]
+                tx0 = (w - tw_l) // 2
+                fin_dr.rounded_rectangle((tx0 - 28, 1510, tx0 + tw_l + 28, 1606), radius=12, fill=(24, 18, 15))
+                fin_dr.text((tx0, 1528), line_str, fill=(255, 226, 26), font=font_cap)
+        else:
+            caption = _edited_caption_at(caption_intervals, f_idx)
+            if caption:
+                _draw_edited_caption(fin_dr, caption, font_cap, w, 1528, (255, 226, 26), (24, 18, 15))
 
         enc.stdin.write(np.asarray(fin_im, dtype=np.uint8).tobytes())
 
@@ -786,6 +1021,7 @@ def render_foto_real_papercraft(
     title: str,
     lyrics: list[str],
     breakdown_path: Path | None = None,
+    timeline: dict[str, Any] | None = None,
 ) -> Path:
     """
     Transforma a IMAGEM REAL INTEIRA (pessoa(s) com a própria roupa + cenário real da foto)
@@ -799,13 +1035,17 @@ def render_foto_real_papercraft(
     output_mp4.parent.mkdir(parents=True, exist_ok=True)
 
     cuts = _read_cut_times(breakdown_path, duration)
-    aligned_words = align_phonetic_lipsync(audio_path, lyrics, duration)
+    caption_intervals = _caption_intervals(timeline, fps)
+    viseme_intervals, impact_intervals = _performance_intervals(timeline, fps)
+    aligned_words = align_phonetic_lipsync(audio_path, lyrics, duration) if viseme_intervals is None else []
 
     layers = extract_full_photo_papercraft_layers(photo_path, output_mp4.parent, target_w=w, target_h=h)
     bg_pil = Image.open(layers["bg_path"]).convert("RGB")
     fg_pil = Image.open(layers["fg_path"]).convert("RGBA") if layers["fg_path"] else None
     mouth_xy = layers["mouth_xy"]
     mouth_w = float(layers["mouth_w"] or 52.0)
+    mapping = (timeline or {}).get("mapa_personagens")
+    mapped_mouths = _mapped_face_mouths(layers.get("faces", []), mapping) if mapping is not None else None
 
     font_title = _load_font(42, bold=True)
     font_cap = _load_font(48, bold=True)
@@ -829,6 +1069,8 @@ def render_foto_real_papercraft(
             "-",
             "-c:v",
             "libx264",
+            "-threads",
+            "2",
             "-preset",
             "veryfast",
             "-crf",
@@ -848,9 +1090,10 @@ def render_foto_real_papercraft(
 
         # Enquadramento alternado conforme os planos do vídeo clonado (Geral vs Médio Suave)
         is_close = (shot_idx % 2 == 1)
-        cam_zoom = 1.12 if is_close else 1.02
-        bob_y = int(round(8.0 * math.sin(step12 * 0.65)))
-        sway_x = int(round(6.0 * math.cos(step12 * 0.45)))
+        kick, snare, strings = _active_impacts(impact_intervals, f_idx)
+        cam_zoom = (1.12 if is_close else 1.02) + 0.05 * kick + 0.03 * snare + 0.015 * strings
+        bob_y = int(round(8.0 * math.sin(step12 * 0.65) + 14 * kick))
+        sway_x = int(round(6.0 * math.cos(step12 * 0.45) + 13 * strings))
 
         # Fundo com paralaxe mais lenta (0.4x)
         frame_im = bg_pil.copy()
@@ -863,7 +1106,17 @@ def render_foto_real_papercraft(
         speaking_word = next((it for it in aligned_words if it["start"] <= t <= it["end"]), None)
 
         # Boca de papel Canson sincronizada exatamente sobre os lábios reais da pessoa na foto!
-        if mouth_xy is not None and speaking_word is not None and (step12 % 2 == 0):
+        viseme = _active_viseme(viseme_intervals, f_idx)
+        if mapped_mouths is not None and viseme_intervals is not None:
+            for singer, (xy, width) in mapped_mouths.items():
+                mx = round(xy[0] + (sway_x if fg_pil is not None else 0))
+                my = round(xy[1] + (bob_y if fg_pil is not None else 0))
+                _draw_paper_viseme(frame_im, dr, mx, my, width, _active_viseme(viseme_intervals, f_idx, singer) or "X", (109, 38, 39))
+        elif mouth_xy is not None and viseme is not None:
+            mx = round(mouth_xy[0] + (sway_x if fg_pil is not None else 0))
+            my = round(mouth_xy[1] + (bob_y if fg_pil is not None else 0))
+            _draw_paper_viseme(frame_im, dr, mx, my, mouth_w, viseme, (109, 38, 39))
+        elif mouth_xy is not None and speaking_word is not None and step12 % 2 == 0:
             mx = int(round(mouth_xy[0] + sway_x))
             my = int(round(mouth_xy[1] + bob_y))
             rx = max(12, int(round(mouth_w * (0.34 if speaking_word["mouth"] == "OH" else 0.46))))
@@ -888,17 +1141,22 @@ def render_foto_real_papercraft(
             dr.text((176, 92), title[:28], fill=(28, 25, 23), font=font_title)
 
         # Cartão de legenda em papel Canson na área inferior segura (sem cobrir rosto!)
-        cur_w = speaking_word
-        if cur_w is None and aligned_words:
-            past = [it for it in aligned_words if it["start"] <= t]
-            cur_w = past[-1] if past else aligned_words[0]
-        if cur_w is not None:
-            line_txt = " ".join(it["word"] for it in aligned_words if it["line"] == cur_w["line"])[:36]
-            bbox = dr.textbbox((0, 0), line_txt, font=font_cap)
-            tw_c = bbox[2] - bbox[0]
-            tx0 = max(64, (w - tw_c) // 2)
-            dr.rounded_rectangle((tx0 - 28, 1540, min(w - 36, tx0 + tw_c + 28), 1636), radius=10, fill=(248, 243, 232), outline=(35, 29, 25), width=4)
-            dr.text((tx0, 1560), line_txt, fill=(28, 25, 23), font=font_cap)
+        if caption_intervals is None:
+            cur_w = speaking_word
+            if cur_w is None and aligned_words:
+                past = [it for it in aligned_words if it["start"] <= t]
+                cur_w = past[-1] if past else aligned_words[0]
+            if cur_w is not None:
+                line_txt = " ".join(it["word"] for it in aligned_words if it["line"] == cur_w["line"])[:36]
+                bbox = dr.textbbox((0, 0), line_txt, font=font_cap)
+                tw_c = bbox[2] - bbox[0]
+                tx0 = max(64, (w - tw_c) // 2)
+                dr.rounded_rectangle((tx0 - 28, 1540, min(w - 36, tx0 + tw_c + 28), 1636), radius=10, fill=(248, 243, 232), outline=(35, 29, 25), width=4)
+                dr.text((tx0, 1560), line_txt, fill=(28, 25, 23), font=font_cap)
+        else:
+            caption = _edited_caption_at(caption_intervals, f_idx)
+            if caption:
+                _draw_edited_caption(dr, caption, font_cap, w, 1560, (28, 25, 23), (248, 243, 232), (35, 29, 25))
 
         enc.stdin.write(np.asarray(frame_im, dtype=np.uint8).tobytes())
 

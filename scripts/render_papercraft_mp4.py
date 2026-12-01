@@ -274,6 +274,21 @@ def pick_lyric_at_time(real_t: float, total_dur: float, srt_cues: list[tuple[flo
     return lyrics[idx]
 
 
+def _prepare_cdp_performance(timeline: dict | None, total_frames: int) -> list[tuple[dict[str, int] | None, float | None]]:
+    from animate_marionette_9x16 import _prepare_performance
+
+    cues = next((t.get("itens", []) for t in (timeline or {}).get("trilhas", []) if t.get("id") == "performance"), [])
+    visemes, impacts = _prepare_performance(timeline or {"fps": 24, "trilhas": []}, total_frames)
+    has_visemes = any(c.get("tipo") == "visema" and not c.get("oculto") for c in cues)
+    has_impacts = any(c.get("tipo") == "impacto" and not c.get("oculto") for c in cues)
+    shapes = {"X": 0, "A": 0, "B": 1, "C": 2, "D": 3, "E": 4, "F": 4}
+    return [
+        ({singer: shapes.get(visemes.get(pose, {}).get(singer, "X"), 0) for singer in ("john", "paul", "george", "ringo")} if has_visemes else None,
+         max((track.get(pose, 0.0) for track in impacts.values()), default=0.0) if has_impacts else None)
+        for pose in range((total_frames + 1) // 2)
+    ]
+
+
 def _render_via_chrome_cdp(
     browser_exe: Path,
     studio_html: Path,
@@ -290,6 +305,7 @@ def _render_via_chrome_cdp(
     instrument: str,
     output_mp4: Path,
     tmp_dir: Path,
+    timeline: dict | None = None,
 ) -> None:
     # Porta livre local
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s_port:
@@ -414,11 +430,15 @@ def _render_via_chrome_cdp(
 
         total_dur = total_frames / 24.0
         # Captura apenas os quadros únicos de 12 fps e grava 2x no stream de 24 fps!
+        performance = _prepare_cdp_performance(timeline, total_frames)
         for f in range(0, total_frames, 2):
             bass = round(float(bass_env[min(f, len(bass_env) - 1)]), 4)
             vocal = round(float(vocal_env[min(f, len(vocal_env) - 1)]), 4)
+            mouth, impact = performance[f // 2]
+            if impact is not None:
+                bass = impact
             lyric_str = pick_lyric_at_time(f / 24.0, total_dur, srt_cues, lyrics)
-            expr = f"window.__PAPERCRAFT_PRO__.seekFrame({f}, {bass}, {vocal}, {json.dumps(lyric_str)})"
+            expr = f"window.__PAPERCRAFT_PRO__.seekFrame({f}, {bass}, {vocal}, {json.dumps(lyric_str)}, {json.dumps(mouth)})"
             cdp.call("Runtime.evaluate", {"expression": expr, "returnByValue": True})
 
             shot_res = cdp.call(
@@ -440,12 +460,20 @@ def _render_via_chrome_cdp(
             raise RuntimeError(f"FFmpeg retornou código {ffmpeg_proc.returncode}")
     finally:
         if cdp:
+            try:
+                cdp.call("Browser.close")
+            except (OSError, RuntimeError, EOFError):
+                pass
             cdp.close()
-        proc.terminate()
         try:
             proc.wait(timeout=5)
-        except Exception:
-            proc.kill()
+        except subprocess.TimeoutExpired:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
 
 
 def _render_via_pillow_fallback(
@@ -515,6 +543,7 @@ def render_video(
     breakdown_path: Path | None = None,
     instrument: str = "acoustic",
     engine: str = "auto",
+    timeline: dict | None = None,
 ) -> Path:
     ws_root = Path(__file__).resolve().parent.parent
     studio_html = ws_root / "examples" / "estudio_papercraft_pro.html"
@@ -527,7 +556,7 @@ def render_video(
         "Palavras ao vento!",
     ]
 
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         tmp_dir = Path(td)
         cutout_png: Path | None = None
         meta: dict = {"valid_head": False}
@@ -557,8 +586,11 @@ def render_video(
                 instrument=instrument,
                 output_mp4=output_mp4,
                 tmp_dir=tmp_dir,
+                timeline=timeline,
             )
         else:
+            if any(track.get("id") == "performance" and track.get("itens") for track in (timeline or {}).get("trilhas", [])):
+                raise RuntimeError("Eventos de performance exigem Chrome/Edge; o renderizador alternativo não os suporta.")
             if cutout_png is None:
                 raise RuntimeError("Chrome/Edge necessário para renderizar o palco da banda completa.")
             _render_via_pillow_fallback(

@@ -438,6 +438,7 @@ def extract_full_photo_papercraft_layers(input_path: Path, out_dir: Path, target
         "styled_full_path": full_path,
         "has_fg_layer": has_fg_layer,
         "faces_count": len(faces),
+        "faces": [{"mouth": (float(f["mouth"][0]), float(f["mouth"][1])), "mouth_w": float(f["mouth_w"])} for f in faces],
         "mouth_xy": mouth_xy,
         "mouth_w": mouth_w,
     }

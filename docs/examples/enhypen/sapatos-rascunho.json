@@ -1,0 +1,106 @@
+[
+  {
+    "name": "esquerda",
+    "box": [
+      0,
+      1145,
+      75,
+      1240
+    ],
+    "pivot": [
+      20,
+      1210
+    ]
+  },
+  {
+    "name": "tras_parcial",
+    "box": [
+      170,
+      1120,
+      300,
+      1215
+    ],
+    "pivot": [
+      200,
+      1180
+    ]
+  },
+  {
+    "name": "frente_esquerda_direito",
+    "box": [
+      240,
+      1260,
+      375,
+      1390
+    ],
+    "pivot": [
+      265,
+      1330
+    ]
+  },
+  {
+    "name": "direita_esquerdo",
+    "box": [
+      675,
+      1230,
+      820,
+      1330
+    ],
+    "pivot": [
+      700,
+      1280
+    ]
+  },
+  {
+    "name": "direita_direito",
+    "box": [
+      845,
+      1290,
+      940,
+      1420
+    ],
+    "pivot": [
+      880,
+      1360
+    ]
+  },
+  {
+    "name": "frente_esquerda_esquerdo",
+    "box": [
+      25,
+      1315,
+      140,
+      1435
+    ],
+    "pivot": [
+      85,
+      1390
+    ]
+  },
+  {
+    "name": "frente_louro_direito",
+    "box": [
+      500,
+      1360,
+      665,
+      1480
+    ],
+    "pivot": [
+      527,
+      1437
+    ]
+  },
+  {
+    "name": "frente_louro_esquerdo",
+    "box": [
+      280,
+      1430,
+      390,
+      1580
+    ],
+    "pivot": [
+      340,
+      1510
+    ]
+  }
+]
