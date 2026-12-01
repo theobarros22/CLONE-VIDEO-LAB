@@ -24,8 +24,9 @@ def render(angles):
     frame = stage.copy()
     for (_, (left,top,right,bottom), layer, pivot), angle in zip(layers,angles):
         frame[top:bottom,left:right] = composite_part(frame[top:bottom,left:right], layer, pivot, angle)
-    cover = scope['cover']
-    return composite_part(frame, np.zeros_like(cover), (0,0), 0, cover=cover)
+    cover = scope['cover'][585:635,210:255]
+    frame[585:635,210:255] = composite_part(frame[585:635,210:255], np.zeros_like(cover), (0,0), 0, cover=cover)
+    return frame
 
 for angle in (0, -3, 3):
     frame = render([angle if i % 2 == 0 else -angle for i in range(12)])
