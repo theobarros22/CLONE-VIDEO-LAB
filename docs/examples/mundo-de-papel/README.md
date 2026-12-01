@@ -2,6 +2,22 @@
 
 Opção de pré-produção e montagem para aberturas e transições. Uma mão desliza uma folha na mesa. A banda muda de pose, a aba inferior se dobra e a câmera se aproxima até o papel preencher o quadro. A placa superior entra na passagem para a performance de “I Want You”.
 
+## Versão com seis mãos articuladas
+
+[Abertura articulada em MP4, sem trilha](abertura-seis-maos.mp4) · [Storyboard com os contatos](storyboard-seis-maos.jpg)
+
+No segundo plano, cada integrante tem uma mão em recorte RGBA com pivô próprio. Seis tiras chegam de forma escalonada às mãos. Cada ponta acompanha o respectivo recorte durante o puxão. A aba comum dobra no ataque grave do quadro **92 (7,67 s)**, as mãos soltam as tiras e os integrantes mudam de pose no quadro 99. A placa e a performance começam no quadro **105 (8,75 s)**. A articulação é pelo pulso e oclusão da tira pela mão.
+
+Da raiz do repositório, renderize a abertura e monte a versão completa com o áudio integral do clipe aprovado. Use nomes de saída novos:
+
+```powershell
+python docs/examples/mundo-de-papel/render_abertura.py --art docs/examples/enhypen/master-aprovado.png --final-art docs/examples/enhypen/pose-4.png --grip-dir docs/examples/enhypen --pull-frame 92 --output .tools/abertura-seis-maos.mp4
+
+ffmpeg -n -i .tools/abertura-seis-maos.mp4 -i docs/examples/enhypen/clipe-banda-papel-v5.mp4 -filter_complex "[1:v]trim=start_frame=105,setpts=PTS-STARTPTS[performance];[0:v][performance]concat=n=2:v=1:a=0[video]" -map "[video]" -map 1:a:0 -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -c:a copy -movflags +faststart .tools/ENHYPEN-I-Want-You-Mundo-de-Papel.mp4
+```
+
+Este corte substitui a imagem dos primeiros 105 quadros da versão 5. A partir daí a imagem segue na posição original. Na conferência, o MP4 de 1080 × 1920 manteve os 2.646 quadros, os 220,5 s e os hashes da trilha AAC original e do áudio decodificado. Foram comparados os 2.541 quadros a partir da emenda com a fonte (SSIM 0,9959 após a nova compressão).
+
 ## Storyboard do piloto
 
 | Quadros a 12 fps | Ação | Entrada e saída |

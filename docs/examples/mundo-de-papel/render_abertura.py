@@ -7,6 +7,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from aba_articulada import PaperFlap
+
 
 FPS = 12
 WIDTH, HEIGHT = 1080, 1920
@@ -72,7 +74,7 @@ def place_hand(canvas, hand, x, y):
     target[:] = part[:, :, :3] * matte[..., None] + beneath * (1 - matte[..., None])
 
 
-def render_frame(frame, cut_frame, table, hand, art, final_art):
+def render_frame(frame, cut_frame, table, hand, art, final_art, grip=None, pull_frame=None):
     canvas = table.copy()
     if frame < SHOT_TWO:
         slide = ease(frame / 33)
@@ -88,7 +90,14 @@ def render_frame(frame, cut_frame, table, hand, art, final_art):
     progress = ease(elapsed / (cut_frame - SHOT_TWO - 1))
     push = ease((progress - .38) / .62)
     # Lift the lower flap along a hinge below the boots, then let it settle.
-    lift = np.sin(np.pi * ease(elapsed / max(1, (cut_frame - SHOT_TWO) * .67)))
+    if grip is None:
+        lift = np.sin(np.pi * ease(elapsed / max(1, (cut_frame - SHOT_TWO) * .67)))
+    else:
+        release = cut_frame - 7
+        lift = ease((frame - pull_frame + 9) / 9) * (1 - ease((frame - pull_frame - 1) / (release - pull_frame - 1)))
+        if frame <= release:
+            final_art = cv2.resize(grip.render(elapsed, pull_frame - SHOT_TWO, release - SHOT_TWO),
+                                   SIZE, interpolation=cv2.INTER_CUBIC)
     start = np.float32([(105, 268), (981, 211), (1007, 1709), (65, 1794)])
     end = np.float32([(0, 0), (WIDTH - 1, 0), (WIDTH - 1, HEIGHT - 1), (0, HEIGHT - 1)])
     tl, tr, br, bl = start + (end - start) * push
@@ -105,14 +114,21 @@ def render_frame(frame, cut_frame, table, hand, art, final_art):
     return canvas
 
 
-def render(output, cut_frame, table_path, hand_path, art_path, final_art_path):
+def render(output, cut_frame, table_path, hand_path, art_path, final_art_path,
+           grip_directory=None, pull_frame=None):
     if cut_frame <= SHOT_TWO + 1:
         raise ValueError("The first cut must leave at least two frames for the second shot")
+    if grip_directory is not None and (
+        pull_frame is None or not SHOT_TWO + 16 <= pull_frame <= cut_frame - 10
+    ):
+        raise ValueError("Set a pull frame after the hands engage and before the release")
     table = cv2.resize(read_image(table_path), SIZE, interpolation=cv2.INTER_CUBIC)
     hand = read_image(hand_path, alpha=True)
     hand = cv2.resize(hand, (round(hand.shape[1] * 520 / hand.shape[0]), 520),
                       interpolation=cv2.INTER_AREA)
-    art = cv2.resize(read_image(art_path), SIZE, interpolation=cv2.INTER_CUBIC)
+    master = read_image(art_path)
+    grip = PaperFlap(grip_directory, master) if grip_directory is not None else None
+    art = cv2.resize(master, SIZE, interpolation=cv2.INTER_CUBIC)
     final_art = cv2.resize(read_image(final_art_path), SIZE, interpolation=cv2.INTER_CUBIC)
     command = [
         "ffmpeg", "-v", "error", "-nostdin", "-n", "-f", "rawvideo", "-pix_fmt", "bgr24",
@@ -123,7 +139,8 @@ def render(output, cut_frame, table_path, hand_path, art_path, final_art_path):
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
         try:
             for n in range(cut_frame):
-                encoder.stdin.write(render_frame(n, cut_frame, table, hand, art, final_art).tobytes())
+                image = render_frame(n, cut_frame, table, hand, art, final_art, grip, pull_frame)
+                encoder.stdin.write(image.tobytes())
         finally:
             encoder.stdin.close()
         if encoder.wait():
@@ -137,9 +154,12 @@ def main():
     parser.add_argument("--table", default=HERE / "mesa.png", type=Path)
     parser.add_argument("--hand", default=HERE / "mao.png", type=Path)
     parser.add_argument("--cut-frame", default=105, type=int)
+    parser.add_argument("--grip-dir", type=Path, help="Directory with the calibrated ENHYPEN hand layers")
+    parser.add_argument("--pull-frame", type=int, help="Frame of the beat driving the pull")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    render(args.output, args.cut_frame, args.table, args.hand, args.art, args.final_art)
+    render(args.output, args.cut_frame, args.table, args.hand, args.art, args.final_art,
+           args.grip_dir, args.pull_frame)
 
 
 if __name__ == "__main__":
