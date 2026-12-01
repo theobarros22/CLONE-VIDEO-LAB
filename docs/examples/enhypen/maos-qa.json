@@ -17,15 +17,15 @@
   },
   {
     "name": "01_b",
-    "discarded_pixels": 13,
-    "edge_pixels": 4,
+    "discarded_pixels": 15,
+    "edge_pixels": 0,
     "components": 1,
-    "visible_pixels": 2466,
+    "visible_pixels": 2479,
     "detached_pixels": 0,
     "detached_ratio": 0.0,
     "largest_bbox": [
-      0,
-      2,
+      10,
+      7,
       67,
       68
     ],

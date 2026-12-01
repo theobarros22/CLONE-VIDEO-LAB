@@ -26,6 +26,13 @@ class RigMaskQCTest(unittest.TestCase):
         self.assertEqual(result['components'], 1)
         self.assertEqual(result['detached_pixels'], 0)
 
+    def test_reports_mask_touching_the_crop_edge(self):
+        alpha = np.zeros((20, 20), dtype=np.uint8)
+        alpha[5:10, 0:5] = 255
+        result = inspect_alpha(alpha)
+        self.assertEqual(result['edge_pixels'], 5)
+        self.assertTrue(result['touches_edge'])
+
 
 if __name__ == '__main__':
     unittest.main()

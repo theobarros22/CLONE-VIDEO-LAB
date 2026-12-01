@@ -2,7 +2,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 p = Path('.tools/enhypen-test')
-files = sorted(p.glob('mao-*.png'))
+files = sorted(p.glob('mao-??_?.png'))
 out = Image.new('RGB', (600, 720), (210,210,210))
 draw = ImageDraw.Draw(out)
 for i, file in enumerate(files):

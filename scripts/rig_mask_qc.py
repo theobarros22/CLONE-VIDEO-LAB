@@ -22,9 +22,14 @@ def inspect_alpha(alpha: np.ndarray, threshold: int = 16) -> dict:
     largest = components[int(np.argmax(components[:, cv2.CC_STAT_AREA]))]
     total = int(components[:, cv2.CC_STAT_AREA].sum())
     detached = total - int(largest[cv2.CC_STAT_AREA])
+    edge = np.zeros_like(binary, dtype=bool)
+    edge[0, :] = edge[-1, :] = True
+    edge[:, 0] = edge[:, -1] = True
+    edge_pixels = int(binary[edge].sum())
     return {'components': count - 1, 'visible_pixels': total, 'detached_pixels': detached,
             'detached_ratio': round(detached / total, 6),
-            'largest_bbox': [int(v) for v in largest[:4]], 'alpha_threshold': threshold}
+            'largest_bbox': [int(v) for v in largest[:4]], 'alpha_threshold': threshold,
+            'edge_pixels': edge_pixels, 'touches_edge': bool(edge_pixels)}
 
 
 def main() -> None:
