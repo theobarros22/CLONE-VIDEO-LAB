@@ -73,6 +73,7 @@ if VOLLARE_ROOT.is_dir():
 from animate_approved_papercraft import render_animated_music_video  # noqa: E402
 from animate_angra_9x16 import render_angra_video_9x16  # noqa: E402
 from animate_marionette_9x16 import render_marionette_video_9x16  # noqa: E402
+from animate_raul_9x16 import render_raul_video_9x16  # noqa: E402
 from animate_secos_9x16 import render_secos_video_9x16  # noqa: E402
 from auto_performance import analyze_samples, decode_audio, phonetic_cues, separate_vocals  # noqa: E402
 from frame_sheet import frame_csv_to_performance_cues, lyrics_to_phonetic_visemes, timeline_to_frame_csv  # noqa: E402
@@ -96,7 +97,7 @@ WAVEFORM_CACHE: dict[str, dict] = {}
 EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="clonelab-worker")
 ACTIVE_WORKERS = 0
 
-SUPPORTED_SINGERS = ("john", "paul", "george", "ringo", "ney", "joao", "gerson", "andre", "kiko", "rafael", "luis", "marco")
+SUPPORTED_SINGERS = ("john", "paul", "george", "ringo", "ney", "joao", "gerson", "raul", "andre", "kiko", "rafael", "luis", "marco")
 
 
 def render_banda_vertical(photo: Path | None, audio: Path, output: Path, duration: float, timeline: dict | None) -> Path:
@@ -119,8 +120,8 @@ def valid_impact_target(param: dict) -> bool:
     if instrument == "caixa":
         return target in {"ringo", "marco"}
     if instrument == "cordas":
-        return target in {"paul", "george", "john", "joao", "gerson", "kiko", "rafael", "luis"}
-    return target in {"paul", "george", "john", "ney", "joao", "gerson", "andre", "kiko", "rafael", "luis"}
+        return target in {"paul", "george", "john", "joao", "gerson", "raul", "kiko", "rafael", "luis"}
+    return target in {"paul", "george", "john", "ney", "joao", "gerson", "raul", "andre", "kiko", "rafael", "luis"}
 
 
 def validate_targeted_motion(motor: str, timeline: dict | None) -> None:
@@ -128,7 +129,7 @@ def validate_targeted_motion(motor: str, timeline: dict | None) -> None:
             for item in track.get("itens", []) if not item.get("oculto")]
     targeted = any(item.get("tipo") == "impacto" and item.get("param", {}).get("personagem") not in (None, "todos") for item in cues)
     impact_rig = motor == "clone_impacto" and any(item.get("tipo") == "visema" for item in cues)
-    if targeted and motor not in ("marionete_9x16", "banda_de_papel_2_etapas", "secos_marionete_9x16", "angra_marionete_9x16") and not impact_rig:
+    if targeted and motor not in ("marionete_9x16", "banda_de_papel_2_etapas", "secos_marionete_9x16", "angra_marionete_9x16", "raul_marionete_9x16") and not impact_rig:
         raise ValueError("Este motor não suporta movimento por personagem; escolha Banda de Papel ou Marionete.")
 
 # Pastas de áudio aprovadas em L:\bibliotecas\SOM (NUNCA inclui prévias cruas com marca d'água Artlist)
@@ -155,6 +156,7 @@ def discover_vollare_engines() -> list[dict]:
         {"id": "banda_de_papel_2_etapas", "label": "Banda de Papel · 2 etapas"},
         {"id": "angra_marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Angra 1993)"},
         {"id": "secos_marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Secos & Molhados 1973)"},
+        {"id": "raul_marionete_9x16", "label": "Padrão Ouro 9:16 Marionete FK + Papermorph (Raul Seixas 1980)"},
         {"id": "livro_popup_3d", "label": "Livro Pop-Up 3D Multi-Plano (Dobradura 90° + Bokeh)"},
         {"id": "papercraft_cdp", "label": "Palco Banda Completa 2.5D (4 Músicos)"},
         {"id": "desenho_tinta_retro", "label": "Vollare Tinta & Pino (FK)"},
@@ -1273,6 +1275,23 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
                 duration=duration,
                 title=title,
             )
+        elif motor_name == "raul_marionete_9x16":
+            default_raul = WS_ROOT / "assets" / "frames_aprovacao" / "raul_9x16_banda_de_papel_master.jpg"
+            alt_raul = WS_ROOT / "docs" / "gallery" / "26_frame_mestre_vertical_9x16_raul.jpg"
+            valid_raul = {p.resolve() for p in (default_raul, alt_raul) if p.is_file()}
+            if photo_rel and (scene_photo_path is None or scene_photo_path.resolve() not in valid_raul):
+                raise ValueError("O rig Raul Seixas 1980 requer o frame mestre 9:16 aprovado.")
+            master_9x16 = scene_photo_path or (default_raul if default_raul.is_file() else alt_raul)
+            aud_in = audio_path or (WS_ROOT / "inbox" / "raul_seixas_aluga_se.m4a")
+            badge_p = WS_ROOT / "assets" / "frames_aprovacao" / "raul_badge_1980.jpg"
+            render_raul_video_9x16(
+                master_path=master_9x16,
+                audio_path=aud_in,
+                output_mp4=out_mp4,
+                badge_path=badge_p if badge_p.is_file() else None,
+                duration_limit=duration,
+                timeline=spec.get("timeline"),
+            )
         elif motor_name == "secos_marionete_9x16":
             default_secos = WS_ROOT / "assets" / "frames_aprovacao" / "secos_9x16_banda_de_papel_master.jpg"
             alt_secos = WS_ROOT / "docs" / "gallery" / "20_frame_mestre_vertical_9x16_secos.jpg"
@@ -1381,7 +1400,7 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
         update_job(job_id, progress=88, detail="Masterizando -14 LUFS (TP -1.5 dBTP) & rodando Vollare QA...")
         norm_mp4 = out_mp4.with_name(f"{out_mp4.stem}_master.mp4")
         normalize_result = None
-        if motor_name not in ("marionete_9x16", "secos_marionete_9x16", "angra_marionete_9x16"):
+        if motor_name not in ("marionete_9x16", "secos_marionete_9x16", "angra_marionete_9x16", "raul_marionete_9x16"):
             normalize_result = subprocess.run(
                 [
                 "ffmpeg",

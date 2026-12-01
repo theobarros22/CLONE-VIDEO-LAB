@@ -10,23 +10,27 @@
 <div align="center">
   <table>
     <tr>
-      <td align="center" width="33%">
-        <img src="docs/gallery/09_beatles_9x16_marionete_preview.gif" alt="Beatles 9:16 Vertical Estilo Marionete FK" width="205" />
+      <td align="center" width="25%">
+        <img src="docs/gallery/09_beatles_9x16_marionete_preview.gif" alt="Beatles 9:16 Vertical Estilo Marionete FK" width="185" />
         <br/><sub><strong>#1 — The Beatles</strong><br/><em>Don't Let Me Down</em><br/><a href="docs/gallery/10_beatles_9x16_marionete_amostra_40s.mp4">▶ Amostra 9:16 (40s)</a></sub>
       </td>
-      <td align="center" width="34%">
-        <img src="docs/gallery/13_angra_9x16_marionete_preview.gif" alt="ANGRA 9:16 Vertical Estilo Marionete FK" width="205" />
+      <td align="center" width="25%">
+        <img src="docs/gallery/13_angra_9x16_marionete_preview.gif" alt="ANGRA 9:16 Vertical Estilo Marionete FK" width="185" />
         <br/><sub><strong>#2 — ANGRA (1993)</strong><br/><em>Wuthering Heights</em><br/><a href="docs/gallery/14_angra_9x16_marionete_amostra_40s.mp4">▶ Refrão (40s)</a> · <a href="docs/gallery/19_angra_solo_kiko_amostra_25s.mp4">🎸 Solo (25s)</a></sub>
       </td>
-      <td align="center" width="33%">
-        <img src="docs/gallery/22_secos_9x16_marionete_preview.gif" alt="Secos & Molhados 9:16 Vertical Estilo Marionete FK (Sangue Latino 1973)" width="205" />
+      <td align="center" width="25%">
+        <img src="docs/gallery/22_secos_9x16_marionete_preview.gif" alt="Secos & Molhados 9:16 Vertical Estilo Marionete FK (Sangue Latino 1973)" width="185" />
         <br/><sub><strong>#3 — Secos &amp; Molhados (1973)</strong><br/><em>Sangue Latino</em><br/><a href="docs/gallery/23_secos_9x16_marionete_amostra_40s.mp4">▶ Amostra 9:16 (40s)</a></sub>
+      </td>
+      <td align="center" width="25%">
+        <img src="docs/gallery/28_raul_9x16_marionete_preview.gif" alt="Raul Seixas 9:16 Vertical Estilo Marionete FK (Aluga-se 1980)" width="185" />
+        <br/><sub><strong>#4 — Raul Seixas (1980)</strong><br/><em>Aluga-se</em><br/><a href="docs/gallery/29_raul_9x16_marionete_amostra_40s.mp4">▶ Amostra 9:16 (40s)</a></sub>
       </td>
     </tr>
   </table>
   <p>
-    <img src="docs/gallery/21_quadro_secos_9x16_4_estados.jpg" alt="Quadro dos 4 Estados 9:16 Marionete — Secos & Molhados Sangue Latino (1973)" width="100%" />
-    <br/><sub><strong>Cinemática de Pinos Rígidos (FK 2D + <em>Papermorph</em> + Câmera Aprendida do Vídeo):</strong> Mão varrendo cordas retas no pino do cotovelo · Botas batendo no pino do calcanhar · Cabeça/penas do Ney no pino do pescoço · Cabo do microfone em Bézier viva + Placa superior fixa</sub>
+    <img src="docs/gallery/27_quadro_raul_9x16_4_estados.jpg" alt="Quadro dos 4 Estados 9:16 Marionete — Raul Seixas Aluga-se (1980)" width="100%" />
+    <br/><sub><strong>Cinemática de Pinos Rígidos (FK 2D + <em>Papermorph</em> + <code>rig_mask_qc</code>):</strong> Antebraço apontando no pino do cotovelo c/ cobertura de manga · Vibrato na escala reconstruída · Botas no pino do calcanhar c/ tábuas em perspectiva · Visemas PT-BR c/ língua rosa + Placa superior fixa</sub>
   </p>
 </div>
 
@@ -147,7 +151,7 @@ CLONE-VIDEO-LAB/
 ├── docs/
 │   ├── EVOLUCAO_COMPLETA_DO_LABORATORIO.md     # Crônica ilustrada das 4 gerações do motor (Beatles + ANGRA passo a passo)
 │   ├── PADRAO_OURO_BANDA_DE_PAPEL.md           # Especificação completa da Direção de Arte e Fluxo de 2 Etapas
-│   └── gallery/                                # 19 ativos visuais (fotos reais, frames mestres, anatomia FK, GIFs e amostras MP4)
+│   └── gallery/                                # 29 ativos visuais (fotos reais, frames mestres, anatomia FK, GIFs e amostras MP4)
 ├── examples/
 │   ├── estudio_papercraft_pro.html             # Palco interativo 2.5D Stop-Motion Canson (6 planos Z + WebAudio FFT)
 │   └── lote_exemplo.yaml                       # Manifesto YAML pronto p/ lote 9:16 (Beatles + ANGRA)
@@ -155,6 +159,8 @@ CLONE-VIDEO-LAB/
 │   ├── animate_marionette_9x16.py              # Motor 9:16 Marionete FK + Papermorph (Showcase #1: The Beatles)
 │   ├── animate_angra_9x16.py                   # Motor 9:16 Marionete FK + Papermorph + Câmera 1993 (Showcase #2: ANGRA)
 │   ├── animate_secos_9x16.py                   # Motor 9:16 Marionete FK + Papermorph + Dança/Câmera 1973 (Showcase #3: Secos & Molhados)
+│   ├── animate_raul_9x16.py                    # Motor 9:16 Marionete FK + Papermorph + Stop-Time Rock (Showcase #4: Raul Seixas)
+│   ├── frame_sheet.py                          # Planilha CSV editável quadro a quadro + acoplamento olhar-cabeça + fonética PT-BR/EN
 │   ├── render_popup_book_3d.py                 # Motor Geração 5: Livro Pop-Up 3D Multi-Plano (Dobradura 90° + Parallax 1/Z + Bokeh)
 │   ├── animate_approved_papercraft.py          # Motor Etapa 2 (16:9): anima Frame Mestre aprovado em 12fps + Lip-Sync + FFT
 │   ├── photo_to_papercraft.py                  # Extrator de DNA visual (pele, cabelo, barba, roupa) p/ bonecos de papel

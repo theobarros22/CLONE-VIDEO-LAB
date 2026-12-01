@@ -980,10 +980,10 @@
       <label>Tipo <select id="cue-type"><option value="visema">Visema</option><option value="impacto">Impacto</option></select></label>
       <label>Início (quadro) <input id="cue-start" type="number" min="0" step="1" required></label>
       <label>Fim exclusivo (quadro) <input id="cue-end" type="number" min="1" step="1" required></label>
-      <label id="cue-singer-label">Cantor <select id="cue-singer"><option>john</option><option>paul</option><option>george</option><option>ringo</option><option>ney</option><option>joao</option><option>gerson</option></select></label>
+      <label id="cue-singer-label">Cantor <select id="cue-singer"><option>john</option><option>paul</option><option>george</option><option>ringo</option><option>ney</option><option>joao</option><option>gerson</option><option>raul</option></select></label>
       <label id="cue-shape-label">Boca <select id="cue-shape"><option>X</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>F</option></select></label>
       <label id="cue-instrument-label">Instrumento <select id="cue-instrument"><option>bumbo</option><option>caixa</option><option>cordas</option></select></label>
-      <label id="cue-target-label">Personagem (rig Banda de Papel) <select id="cue-target"><option value="todos">Todos disponíveis</option><option>paul</option><option>george</option><option>john</option><option>ringo</option><option>ney</option><option>joao</option><option>gerson</option></select></label>
+      <label id="cue-target-label">Personagem (rig Banda de Papel) <select id="cue-target"><option value="todos">Todos disponíveis</option><option>paul</option><option>george</option><option>john</option><option>ringo</option><option>ney</option><option>joao</option><option>gerson</option><option>raul</option></select></label>
       <label id="cue-intensity-label">Intensidade <input id="cue-intensity" type="number" min="0" max="1" step="0.1" value="1"></label>
       <p id="cue-error" role="alert"></p>
       <button type="submit">Salvar evento</button>
@@ -995,7 +995,7 @@
     <form id="analysis-form">
       <h2 id="analysis-title">Analisar música</h2>
       <label>Voz <select id="analysis-voice"><option value="auto">Separar voz automaticamente</option><option value="lyrics">Estimar pelas legendas PT-BR/EN</option><option value="none">Somente movimentos</option></select></label>
-      <label>Cantor <select id="analysis-singer"><option>john</option><option>paul</option><option>george</option><option>ringo</option><option>ney</option><option>joao</option><option>gerson</option></select></label>
+      <label>Cantor <select id="analysis-singer"><option>john</option><option>paul</option><option>george</option><option>ringo</option><option>ney</option><option>joao</option><option>gerson</option><option>raul</option></select></label>
       <p>Os visemas são estimados. Revise os eventos na pista antes de exportar.</p>
       <button type="submit">Analisar</button>
       <button id="analysis-cancel" type="button">Cancelar</button>
@@ -2230,8 +2230,8 @@
         const allowed = inst === 'caixa'
           ? ['todos', 'ringo']
           : (inst === 'cordas'
-            ? ['todos', 'paul', 'george', 'john', 'joao', 'gerson']
-            : ['todos', 'paul', 'george', 'john', 'ney', 'joao', 'gerson']);
+            ? ['todos', 'paul', 'george', 'john', 'joao', 'gerson', 'raul']
+            : ['todos', 'paul', 'george', 'john', 'ney', 'joao', 'gerson', 'raul']);
         Array.from(target.options).forEach(option => { option.hidden = !allowed.includes(option.value); option.disabled = option.hidden; });
         if (!allowed.includes(target.value)) target.value = 'todos';
       }
