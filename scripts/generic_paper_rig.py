@@ -61,17 +61,23 @@ def render_mouths(neutral: np.ndarray, rig: dict, cues: list[dict], time: float)
     return frame
 
 
-def composite_part(background: np.ndarray, part: np.ndarray, pivot: tuple[float, float], angle: float) -> np.ndarray:
+def composite_part(background: np.ndarray, part: np.ndarray, pivot: tuple[float, float], angle: float, cover: np.ndarray | None = None) -> np.ndarray:
     """Rotate an RGBA cutout in canvas coordinates and composite it over BGR."""
     if background.ndim != 3 or background.shape[2] != 3 or part.shape != (*background.shape[:2], 4):
         raise ValueError("Part and background dimensions must match")
+    if cover is not None and cover.shape != part.shape:
+        raise ValueError("Joint cover dimensions must match")
     height, width = background.shape[:2]
     matrix = cv2.getRotationMatrix2D(pivot, angle, 1.0)
     alpha = part[:, :, 3].astype(np.float32) / 255.0
     premultiplied = part[:, :, :3].astype(np.float32) * alpha[:, :, None]
     warped_alpha = cv2.warpAffine(alpha, matrix, (width, height), flags=cv2.INTER_LINEAR)
     warped_color = cv2.warpAffine(premultiplied, matrix, (width, height), flags=cv2.INTER_LINEAR)
-    return np.clip(warped_color + background * (1.0 - warped_alpha[:, :, None]), 0, 255).astype(np.uint8)
+    result = warped_color + background * (1.0 - warped_alpha[:, :, None])
+    if cover is not None:
+        cover_alpha = cover[:, :, 3:4].astype(np.float32) / 255.0
+        result = cover[:, :, :3].astype(np.float32) * cover_alpha + result * (1.0 - cover_alpha)
+    return np.clip(result, 0, 255).astype(np.uint8)
 
 
 def render_blinks(image: np.ndarray, eyes: dict[str, list[list[int]]], selected: list[str]) -> np.ndarray:

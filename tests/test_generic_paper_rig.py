@@ -55,6 +55,15 @@ class GenericPaperRigTest(unittest.TestCase):
         part = np.zeros((10, 10, 4), dtype=np.uint8)
         self.assertTrue(np.array_equal(background, composite_part(background, part, (5, 5), 20)))
 
+    def test_fixed_joint_cover_stays_in_front_of_rotated_piece(self):
+        background = np.zeros((30, 30, 3), dtype=np.uint8)
+        part = np.zeros((30, 30, 4), dtype=np.uint8)
+        part[8:13, 8:20] = (10, 20, 200, 255)
+        cover = np.zeros_like(part)
+        cover[10, 10] = (50, 180, 40, 255)
+        frame = composite_part(background, part, (10, 10), 30, cover=cover)
+        self.assertEqual(frame[10, 10].tolist(), [50, 180, 40])
+
     def test_blink_only_changes_the_selected_character(self):
         image = np.full((80, 120, 3), (150, 190, 230), dtype=np.uint8)
         for x in (20, 35, 75, 90):

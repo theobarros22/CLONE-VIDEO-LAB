@@ -7,6 +7,7 @@ Este diretório guarda a evolução de um teste com um frame mestre aprovado, ci
 - `clipe-banda-papel-v5.mp4`: versão aprovada com placa superior acrescentada a pedido, música completa em 1080 × 1920, 12 fps, troca de poses e piscadas independentes. A versão 4 também foi preservada.
 - `placa-titulo.png` e `criar_placa.py`: placa com o título da música e o nome da banda e seu gerador.
 - `prova-pe-articulado.mp4`: prova de cinco segundos de rotação de um sapato; o restante do corpo está estático.
+- `prova-pe-junta-v2.mp4`: novo ensaio de cinco segundos com uma camada fixa sobre a junção e movimento baseado em batidas estimadas. Uma linha clara ainda aparece em uma posição extrema; o teste não foi integrado ao clipe completo.
 - `chapa-pe-gerada.png`, `chapa-sem-sapatos.png`, `rig-pe-louro.png` e `parte-*.png`: chapas e recortes experimentais. Algumas máscaras ainda produzem resíduos ou emendas, e personagens ao fundo têm membros encobertos.
 - `rig.json`, `rig-pose-4.json` e `olhos-calibrados.json`: posições faciais calibradas para estas imagens. Não representam articulações completas dos seis integrantes.
 - `visemas-completos.json`: marcações estimadas da voz agregada; não identificam qual integrante canta e não foram validadas foneticamente.
