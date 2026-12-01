@@ -1,6 +1,9 @@
 # AGENTS.md — Regras Permanentes do Projeto CLONE VIDEO LAB
 
 ## 1. Direção de Arte Obrigatória: Padrão Ouro "Banda de Papel"
+
+- **Acabamento mínimo desde o primeiro rascunho:** Use Secos & Molhados (`docs/gallery/20_frame_mestre_vertical_9x16_secos.jpg`) e o elenco de seis com poses expressivas (`docs/examples/enhypen/master-aprovado.png`) para calibrar as camadas de cabelo, roupas, mãos, botas e sombras de contato. Construa o primeiro quadro com a arte detalhada que será animada. A produção automática aguarda essa arte quando o kit visual ou o gerador estiver indisponível.
+- **Abertura pop-up:** Modele a capa, a lombada e o cenário ligado às páginas no storyboard. Use uma referência de lugar verificada e preserve a leitura do elenco no palco. Revise o Frame Mestre e a arte da abertura antes do render.
 Sempre que transformar fotos/pessoas/cenas reais em animação de papel recortado (*Papercraft / Banda de Papel*):
 - **PROIBIDO** colar cabeças fotográficas cruas recortadas sobre corpos desenhados (efeito JibJab).
 - **PROIBIDO** aplicar borda/contorno branco grosso de adesivo (`#faf4e8`) nos personagens, instrumentos ou bocas.

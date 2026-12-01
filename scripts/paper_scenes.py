@@ -76,11 +76,17 @@ def group_layers(art, calibrated):
     return layers
 
 
-def cover_scene(art, table, band, song, beat, count, calibrated, destination, insert=None):
-    cover = record_cover(art, band, song)
+def cover_scene(art, table, band, song, beat, count, calibrated, destination, insert=None, cover_texture=None):
+    cover = record_cover(art, band, song) if cover_texture is None else cv2.resize(cover_texture, (840, 840))
     board = stock(720, 720, (190, 210, 222))
     backing = stock(720, 720, (113, 140, 123))
     layers = group_layers(art, calibrated)
+    if cover_texture is not None and insert is not None:
+        board = stock(720, 720, (157, 183, 209))
+        backing = stock(720, 720, (61, 49, 41))
+        height, width = insert.shape[:2]
+        artwork = insert[round(height*.28):round(height*.58), round(width*.17):round(width*.83)]
+        layers = [(artwork, 0, -.35, .86, 0)]
 
     def frame(n):
         # Hold the actual entrance frame briefly for a clean match into performance.

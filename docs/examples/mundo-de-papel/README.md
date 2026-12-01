@@ -92,4 +92,32 @@ Com **The Beatles** e **Don't Let Me Down**, o catálogo identifica Liverpool e 
 
 O servidor consulta o catálogo MusicBrainz e o índice LRCLIB por nome e faixa. A classificação de tema em português e inglês é heurística. O texto da letra é processado em memória e o resultado inclui apenas tema, direção de arte e referências. A foto e o áudio entram pela importação do estúdio. [MusicBrainz API](https://musicbrainz.org/doc/MusicBrainz_API) · [LRCLIB API](https://lrclib.net/docs)
 
+## Produzir por nome da banda
+
+No **Reference Viewer**, escolha **Produzir por nome da banda**. O estúdio localiza uma faixa autorizada, busca a foto, prepara a direção de arte e mostra o Frame Mestre, a abertura e o primeiro plano quando disponíveis. **Aprovar e exportar MP4** confirma a revisão exibida e enfileira o render. Reabra a janela na mesma URL para acompanhar o trabalho ou baixar o resultado.
+
+O acervo privado é `inbox/band-library.json`. Os arquivos devem estar diretamente em `inbox/`, que é ignorado pelo Git. Guarde a comprovação de autorização com o acervo.
+
+```json
+{
+  "tracks": [
+    {"artist":"Banda Exemplo","title":"Faixa","file":"faixa.m4a","authorization":"Autorização documentada para este clipe"}
+  ],
+  "photos": [
+    {"artist":"Banda Exemplo","file":"elenco.jpg","authorization":"Imagem fornecida para este clipe"}
+  ],
+  "art": [
+    {"artist":"Banda Exemplo","title":"Faixa","master":"elenco-papel.png","rig":"bocas.json","opening":"pop-up.png"}
+  ]
+}
+```
+
+`photos` é opcional quando a foto no Wikidata aponta para o Wikimedia Commons e traz licença compatível. Para consultar o Jamendo, configure `JAMENDO_CLIENT_ID` conforme os termos do serviço. O estúdio exige permissão de download e aceita CC BY ou CC0. Quando não encontra uma faixa elegível, pede um arquivo autorizado do acervo. [Termos da API Jamendo](https://devportal.jamendo.com/api_terms_of_use) · [Reutilização de imagens do Commons](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia)
+
+Para montar arte nova, configure `BAND_ART_PROVIDER` como o caminho absoluto de um executável local que receba, por ordem, a foto, o briefing em JSON e a pasta de saída. Ele entrega `frame.png` e `rig.json` com resolução e caixas de boca, podendo incluir `opening.png`. O rig segue [o esquema do exemplo de seis integrantes](../enhypen/rig.json). Sem gerador e sem kit de arte, o projeto fica aguardando o Frame Mestre detalhado.
+
+Em um kit local, use `intro` para um primeiro plano em papel. `cover_crop` é opcional e indica os cantos do álbum nessa imagem em coordenadas normalizadas, na ordem esquerda, topo, direita e base. O render usa esse recorte na capa seguinte para ligar os dois planos. `placard: false` mantém a placa já incorporada à ilustração.
+
+Esta produção usa os pivôs da capa, o ataque da música na passagem, reenquadramento e bocas calibradas. Quando o separador de voz ou o Rhubarb estiver indisponível, a exportação informa o método vocal realmente usado. Uma arte única e caixas de boca permitem visemas e movimento de cena. Coreografia corporal depende de poses ou recortes articulados próprios.
+
 Referência de processo: [Create Paper-World Videos](https://github.com/lhlGitHub/create-paper-world-videos). A produção acima usa arte do estúdio e camadas originais.

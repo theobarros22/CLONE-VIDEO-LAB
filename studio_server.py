@@ -1534,6 +1534,31 @@ class CloneLabHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
+        production_match = re.fullmatch(r"/api/band-productions/([a-f0-9]{32})(?:/(frame\.png|opening\.png|intro\.png|clip\.mp4))?", parsed.path)
+        if production_match:
+            from scripts.band_production import ProductionStore
+
+            if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
+                self.send_error(403)
+                return
+            project_id, artifact = production_match.groups()
+            productions = ProductionStore(WS_ROOT)
+            try:
+                project = productions.status(project_id)
+            except ValueError as error:
+                self._send_json({"ok": False, "error": str(error)}, 404)
+                return
+            if artifact:
+                allowed = {"done"} if artifact == "clip.mp4" else {"awaiting_approval", "rendering", "done"}
+                if (project["status"] not in allowed or artifact == "opening.png" and not project.get("has_opening")
+                        or artifact == "intro.png" and not project.get("has_intro")):
+                    self.send_error(404)
+                    return
+                filename = "scene.png" if artifact == "opening.png" else artifact
+                self._serve_file(productions.directory(project_id) / filename, productions.projects)
+            else:
+                self._send_json({"ok": True, **project})
+            return
         if parsed.path in ("/", "/index.html"):
             self._serve_file(WS_ROOT / "app" / "index.html")
             return
@@ -1664,6 +1689,30 @@ class CloneLabHandler(BaseHTTPRequestHandler):
                     "meta": meta_info,
                 }
             )
+            return
+
+        approval = re.fullmatch(r"/api/band-productions/([a-f0-9]{32})/approve", parsed.path)
+        if parsed.path == "/api/band-productions" or approval:
+            from scripts.band_production import ProductionStore, approve, start
+
+            try:
+                if self.headers.get_content_type() == "application/x-www-form-urlencoded":
+                    fields = urllib.parse.parse_qs(raw_body.decode("utf-8"), max_num_fields=2)
+                    request = {name: values[0] for name, values in fields.items()}
+                else:
+                    request = json.loads(raw_body.decode("utf-8"))
+                if not isinstance(request, dict):
+                    raise ValueError("Envie os dados do formulário.")
+                store = ProductionStore(WS_ROOT)
+                if approval:
+                    result = approve(store, approval[1], request.get("revision"), EXECUTOR)
+                else:
+                    result = start(store, request.get("artist"), EXECUTOR)
+            except (ValueError, FileNotFoundError) as error:
+                message = str(error) if isinstance(error, ValueError) else "A mídia mudou. Crie um novo projeto."
+                self._send_json({"ok": False, "error": message}, 400)
+                return
+            self._send_json({"ok": True, **result}, 202)
             return
 
         if parsed.path == "/api/scene-research":

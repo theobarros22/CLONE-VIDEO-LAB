@@ -729,6 +729,7 @@
             </label>
           </div>
           <button id="btn-scene-research" type="button" class="w-full rounded border border-cyan-500/50 py-2 text-cyan-200">Pesquisar cenário</button>
+          <button id="btn-band-production" type="button" class="w-full rounded bg-cyan-300 py-2 font-semibold text-slate-950">Produzir por nome da banda</button>
         </div>
       </div>
 
@@ -969,6 +970,39 @@
         </button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="band-production" aria-labelledby="band-title" class="rounded-lg border border-cyan-600 bg-[#101b29] p-5 text-white" style="width:min(90vw,700px)">
+    <div class="mb-3 flex items-center justify-between gap-4">
+      <h2 id="band-title" class="text-base font-bold">Produção por nome da banda</h2>
+      <button id="band-close" type="button" class="rounded border border-slate-500 px-3 py-2">Fechar</button>
+    </div>
+    <form id="band-start" method="post" action="/api/band-productions" aria-labelledby="band-title" class="space-y-2">
+      <label for="band-name" class="block">Artista ou banda (obrigatório)</label>
+      <div class="flex flex-wrap gap-2">
+        <input id="band-name" name="artist" required maxlength="120" class="min-w-40 flex-1 rounded border border-slate-500 bg-[#0b1119] px-3 py-2">
+        <button type="submit" class="rounded bg-cyan-300 px-4 py-2 font-semibold text-slate-950 disabled:opacity-60">Montar Frame Mestre</button>
+      </div>
+    </form>
+    <p id="band-status" role="status" class="my-3"></p>
+    <section id="band-review" aria-labelledby="band-review-title" hidden class="border-t border-slate-600 pt-3">
+      <h3 id="band-review-title" tabindex="-1" class="mb-2 font-semibold">Revisão do Frame Mestre</h3>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-[185px_1fr]">
+        <a id="band-frame-full" target="_blank" rel="noopener">
+          <img id="band-frame" alt="Frame Mestre com o elenco em papel" width="185" height="329">
+        </a>
+        <div class="space-y-2">
+          <p id="band-metadata"></p>
+          <p id="band-origin" class="text-sm"></p>
+          <ul id="band-sources" class="space-y-2 text-sm"></ul>
+          <a id="band-opening" hidden target="_blank" rel="noopener" class="block text-cyan-200 underline">Ver a capa pop-up</a>
+          <a id="band-intro" hidden target="_blank" rel="noopener" class="block text-cyan-200 underline">Ver o primeiro plano</a>
+          <button id="band-approve" type="button" disabled class="rounded bg-cyan-300 px-4 py-2 font-semibold text-slate-950 disabled:opacity-60">Aprovar e exportar MP4</button>
+          <a id="band-download" hidden download class="block rounded border border-cyan-600 px-4 py-2 text-cyan-200">Baixar o clipe</a>
+          <p id="band-motion" class="text-sm"></p>
+        </div>
+      </div>
+    </section>
   </dialog>
 
   <dialog id="scene-dialog" aria-labelledby="scene-title" class="rounded-lg border border-cyan-600 bg-[#101b29] p-5 text-white" style="width:min(90vw,760px)">
@@ -2033,6 +2067,132 @@
 
       el('inp-add-videos').addEventListener('change', (e) => uploadMultipleVideos(e.target.files));
       el('inp-add-folder').addEventListener('change', (e) => uploadMultipleVideos(e.target.files));
+
+      const bandForm = el('band-start');
+      const bandFrame = el('band-frame');
+      let bandProject = null;
+      let bandTimer;
+      let bandId = new URL(location.href).searchParams.get('production');
+      if (!/^[a-f0-9]{32}$/.test(bandId || '')) bandId = null;
+
+      async function bandRequest(url, data) {
+        const options = data ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        } : {};
+        const response = await fetch(url, options);
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'A produção não foi concluída.');
+        return result;
+      }
+
+      function bandView(project) {
+        const previous = bandProject?.status;
+        bandProject = project;
+        const endpoint = `/api/band-productions/${project.id}`;
+        const ready = ['awaiting_approval', 'rendering', 'done'].includes(project.status);
+        el('band-status').textContent = project.message || 'Buscando faixa e foto para montar o Frame Mestre…';
+        el('band-review').hidden = !ready;
+        el('band-approve').hidden = project.status !== 'awaiting_approval';
+        el('band-approve').disabled = true;
+        el('band-download').hidden = project.status !== 'done';
+        if (!ready) return;
+        const preview = `${endpoint}/frame.png?v=${project.revision}`;
+        if (bandFrame.getAttribute('src') !== preview) bandFrame.src = preview;
+        el('band-frame-full').href = preview;
+        el('band-opening').hidden = !project.has_opening;
+        el('band-opening').href = `${endpoint}/opening.png?v=${project.revision}`;
+        el('band-intro').hidden = !project.has_intro;
+        el('band-intro').href = `${endpoint}/intro.png?v=${project.revision}`;
+        if (bandFrame.complete && bandFrame.naturalWidth) {
+          el('band-approve').disabled = project.status !== 'awaiting_approval';
+        }
+        el('band-metadata').textContent = `${project.title} · ${project.artist} · ${project.members} no elenco`;
+        el('band-origin').textContent = [project.origin, project.theme].filter(Boolean).join(' · ');
+        el('band-sources').replaceChildren(...['photo', 'audio'].map(kind => {
+          const source = project.sources[kind];
+          const item = document.createElement('li');
+          item.textContent = [kind === 'photo' ? 'Foto' : 'Faixa', source.author || source.artist, source.license].join(' · ');
+          if (source.source) {
+            const link = document.createElement('a');
+            link.href = source.source;
+            link.textContent = 'Ver origem';
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.className = 'ml-2 text-cyan-200 underline';
+            item.append(link);
+          }
+          return item;
+        }));
+        el('band-motion').textContent = project.motion || '';
+        if (project.status === 'done') {
+          el('band-download').href = `${endpoint}/clip.mp4`;
+          el('band-download').download = `${project.artist} - ${project.title}.mp4`;
+        }
+        if (project.status === 'awaiting_approval' && previous !== 'awaiting_approval' && el('band-production').open) {
+          el('band-review-title').focus();
+        }
+      }
+
+      async function bandPoll(id) {
+        if (!id || id !== bandId) return;
+        try {
+          const project = await bandRequest(`/api/band-productions/${id}`);
+          if (id !== bandId) return;
+          bandView(project);
+          if (['preparing', 'rendering'].includes(project.status)) {
+            bandTimer = setTimeout(() => bandPoll(id), 1400);
+          }
+        } catch (error) {
+          el('band-status').textContent = error.message;
+        }
+      }
+
+      bandFrame.addEventListener('load', () => {
+        el('band-approve').disabled = bandProject?.status !== 'awaiting_approval';
+      });
+      el('btn-band-production').addEventListener('click', () => {
+        el('band-production').showModal();
+        clearTimeout(bandTimer);
+        bandPoll(bandId);
+      });
+      el('band-close').addEventListener('click', () => el('band-production').close());
+      bandForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = bandForm.querySelector('button[type="submit"]');
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+          const job = await bandRequest(bandForm.action, Object.fromEntries(new FormData(bandForm)));
+          clearTimeout(bandTimer);
+          bandId = job.id;
+          const url = new URL(location.href);
+          url.searchParams.set('production', bandId);
+          history.replaceState(null, '', url);
+          bandView(job);
+          bandPoll(bandId);
+        } catch (error) {
+          el('band-status').textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+      el('band-approve').addEventListener('click', async () => {
+        const project = bandProject;
+        if (!project || project.status !== 'awaiting_approval') return;
+        el('band-approve').disabled = true;
+        try {
+          const job = await bandRequest(`/api/band-productions/${project.id}/approve`, { revision: project.revision });
+          if (project.id === bandId) {
+            bandView(job);
+            bandPoll(bandId);
+          }
+        } catch (error) {
+          el('band-status').textContent = error.message;
+          el('band-approve').disabled = false;
+        }
+      });
 
       const sceneForm = el('scene-form');
       const sceneArtistChoice = el('scene-artist-id');
