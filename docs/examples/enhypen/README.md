@@ -2,6 +2,8 @@
 
 Este diretório guarda a evolução de um teste com um frame mestre aprovado, cinco poses, versões do clipe e estudos para recortar os sapatos. A versão 5 foi aprovada pelo usuário. O vídeo é uma montagem experimental, não uma demonstração de rig corporal completo.
 
+A opção criativa [Mundo de Papel](../mundo-de-papel/) tem uma abertura em dois planos e instruções para encaixá-la na performance da versão 5.
+
 - `master-aprovado.png`: frame mestre aprovado.
 - `pose-2.png`, `pose-3.png`, `pose-4.png`, `pose-5.png`: poses adicionais geradas a partir do frame.
 - `clipe-banda-papel-v5.mp4`: versão aprovada com placa superior acrescentada a pedido, música completa em 1080 × 1920, 12 fps, troca de poses e piscadas independentes. A versão 4 também foi preservada.

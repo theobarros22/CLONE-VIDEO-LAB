@@ -1,0 +1,42 @@
+# Mundo de Papel — abertura do ENHYPEN
+
+Opção de pré-produção e montagem para aberturas e transições. Uma mão desliza uma folha na mesa. A banda muda de pose, a aba inferior se dobra e a câmera se aproxima até o papel preencher o quadro. A placa superior entra na passagem para a performance de “I Want You”.
+
+## Storyboard do piloto
+
+| Quadros a 12 fps | Ação | Entrada e saída |
+| --- | --- | --- |
+| 0–44 | Plano zenital. A mão desliza a folha com os seis integrantes sobre a mesa, faz contato e recua. | A folha para no centro. Corte por correspondência para um enquadramento mais fechado. |
+| 45–104 | Plano aproximado. Os seis mudam juntos de pose, a aba do piso levanta e baixa, e o papel ocupa todo o enquadramento. | A dobra se assenta. O papel já preenche o quadro imediatamente antes da passagem à performance. |
+| 105 | Emenda em 8,75 s. Entra a placa “I Want You / ENHYPEN” sobre a pose correspondente da versão 5. | Performance a partir do quadro 105 do clipe aprovado, com o áudio no tempo original. |
+
+![Seis quadros dos dois planos](storyboard.jpg)
+
+- [Abertura 9:16 em MP4, sem trilha](abertura.mp4).
+- `mesa.png` e `mao.png` são camadas originais criadas no ImageGen. Pedidos usados: mesa vazia de nogueira, vista exatamente de cima, com textura fina e luz quente pela esquerda. Mão direita fotográfica em fundo transparente, vista de cima, com dedos voltados para a esquerda e manga escura à direita.
+- As poses são as artes de papel já versionadas no exemplo ENHYPEN. A atuação nesta abertura é por troca de pose e composição da folha. A pegada individual na aba ainda depende de rig ou quadros intermediários próprios.
+
+## Reproduzir e montar
+
+Da raiz do repositório, com OpenCV, NumPy e FFmpeg, use um caminho de saída novo:
+
+```powershell
+python docs/examples/mundo-de-papel/render_abertura.py --art docs/examples/enhypen/master-aprovado.png --final-art docs/examples/enhypen/pose-4.png --output .tools/abertura-mundo-de-papel.mp4
+```
+
+Para conferir a montagem do piloto com a música, corte a imagem original nos quadros 105 a 191, mantendo a trilha original desde zero. A prévia com música é um derivado local.
+
+```powershell
+ffmpeg -n -i docs/examples/mundo-de-papel/abertura.mp4 -i docs/examples/enhypen/clipe-banda-papel-v5.mp4 -filter_complex "[1:v]trim=start_frame=105:end_frame=192,setpts=PTS-STARTPTS[performance];[0:v][performance]concat=n=2:v=1:a=0[video]" -map "[video]" -map 1:a:0 -t 16 -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -c:a copy -movflags +faststart .tools/mundo-de-papel-previa.mp4
+```
+
+No editor, a montagem equivalente é colocar a abertura de 0 a 8,75 s na faixa de vídeo, fazer a imagem original voltar nesse ponto e manter a música na posição original. O exemplo é um ativo de vídeo reutilizável, produzido fora do editor do estúdio.
+
+## Modelo para outras bandas ou grupos
+
+1. Escolha a interação e a consequência em uma frase. Exemplo: uma mão puxa a aba da folha e a aba vira a rampa de entrada da banda.
+2. Use o frame mestre aprovado como primeira arte. Escolha como segunda arte a pose mais próxima do primeiro quadro da performance.
+3. Para cada plano, marque começo e fim em quadros, ponto de contato, direção da luz, transformação da folha e posição final. Use um acento da faixa para a entrada da placa ou para o corte.
+4. Exporte e confira os três quadros ao redor da emenda, a leitura dos personagens e a continuidade do áudio. Para variar o exemplo sem nova arte de mesa ou mão, troque as duas imagens passadas ao renderizador.
+
+Referência de processo: [Create Paper-World Videos](https://github.com/lhlGitHub/create-paper-world-videos). A produção acima usa arte do estúdio e camadas originais.
