@@ -8,7 +8,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from paper_world import HEIGHT, SIZE, WIDTH, ease, paper_panel, shadow
+from paper_motion import fold_progress
+from paper_world import HEIGHT, WIDTH, paper_panel, shadow
 
 
 def stock(width, height, color, seed=40):
@@ -75,7 +76,7 @@ def group_layers(art, calibrated):
     return layers
 
 
-def cover_scene(art, table, band, song, beat, count, calibrated, destination):
+def cover_scene(art, table, band, song, beat, count, calibrated, destination, insert=None):
     cover = record_cover(art, band, song)
     board = stock(720, 720, (190, 210, 222))
     backing = stock(720, 720, (113, 140, 123))
@@ -86,9 +87,10 @@ def cover_scene(art, table, band, song, beat, count, calibrated, destination):
         if n >= count - 3:
             return destination
         result = table.copy()
-        unfolding = ease((n - max(3, beat * .15)) / max(4, beat * .62))
+        opening_start = max(3, beat * .12)
+        unfolding = fold_progress(n, opening_start, opening_start + max(4, beat * .73))
         angle = math.pi * unfolding
-        push = ease((n - beat) / max(1, count - 4 - beat))
+        push = fold_progress(n, beat, max(beat + 1, count - 4))
         scale = (685 - 193 * unfolding) * (1 + .60 * push)
         center = .50 * (1 - unfolding)
 
@@ -100,7 +102,7 @@ def cover_scene(art, table, band, song, beat, count, calibrated, destination):
         left = [project(-.98, -.56), project(0, -.56), project(0, .56), project(-.98, .56)]
         shadow(result, right, 37)
         paper_panel(result, board, right)
-        if unfolding > .55:
+        if unfolding > .50:
             shadow(result, left, 34)
             paper_panel(result, board, left, .95)
         extent, height = .98 * math.cos(angle), .98 * math.sin(angle)
@@ -108,7 +110,8 @@ def cover_scene(art, table, band, song, beat, count, calibrated, destination):
         if unfolding < .995 and abs(extent) > .035:
             paper_panel(result, cover if extent > 0 else backing, flap, .90 + .1 * abs(math.cos(angle)))
         for layer, x, d, h, delay in layers:
-            pose = ease((n - beat * .57 - delay) / max(2, beat * .43 - delay))
+            start = beat * .57 + delay
+            pose = fold_progress(n, start, max(start + 2, beat))
             if pose < .02:
                 continue
             width = h * layer.shape[1] / layer.shape[0]
@@ -119,9 +122,37 @@ def cover_scene(art, table, band, song, beat, count, calibrated, destination):
             paper_panel(result, backing, support)
             quad = [project(x-width/2, d-y, z), project(x+width/2, d-y, z), foot[1], foot[0]]
             paper_panel(result, layer, quad)
+        if insert is not None and n > beat - 1:
+            result = cover_insert(result, insert, destination, (n - beat + 1) / (count - 3 - beat + 1))
         return result
 
     return frame
+
+
+def cover_insert(book, insert, destination, progress):
+    """Open an illustrated inner page, then reveal the performance along its folds."""
+    full = np.float32([(0, 0), (WIDTH - 1, 0), (WIDTH - 1, HEIGHT - 1), (0, HEIGHT - 1)])
+    if progress < .63:
+        out = book.copy()
+        flat = np.float32([(294, 1220), (810, 1190), (926, 1512), (186, 1540)])
+        p = fold_progress(progress, 0, .57)
+        quad = flat * (1 - p) + full * p
+        reveal = fold_progress(progress, 0, .28)
+        quad[0] = quad[3] + (quad[0] - quad[3]) * reveal
+        quad[1] = quad[2] + (quad[1] - quad[2]) * reveal
+        if reveal > .015:
+            shadow(out, quad, 23)
+            paper_panel(out, insert, quad)
+        return out
+    out = destination.copy()
+    for i in range(4):
+        p = fold_progress(progress, .63 + i * .035, 1)
+        left, right = round(WIDTH * i / 4), round(WIDTH * (i + 1) / 4) - 1
+        top = round((HEIGHT - 1) * p)
+        if top < HEIGHT - 2:
+            quad = [(left, top), (right, top), (right, HEIGHT - 1), (left, HEIGHT - 1)]
+            paper_panel(out, insert[top:, left:right + 1], quad, 1 - .09 * math.sin(math.pi * p))
+    return out
 
 
 def turn_scene(before, after, beat, count):
@@ -131,7 +162,7 @@ def turn_scene(before, after, beat, count):
 
     def frame(n):
         output = (before if n < beat else after).copy()
-        level = ease(n / max(1, beat)) if n < beat else 1 - ease((n - beat) / max(1, count - 1 - beat))
+        level = fold_progress(n, 0, beat) if n < beat else 1 - fold_progress(n, beat, count - 1)
         if level <= 0:
             return output
         width = WIDTH * level

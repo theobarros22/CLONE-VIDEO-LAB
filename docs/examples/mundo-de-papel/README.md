@@ -16,9 +16,21 @@ O recorte automático usa a cor da palma e a região em volta dos dois pontos. P
 - **Capa de Disco Pop-up** ocupa o começo da timeline. Selecione o frame mestre e preencha banda e faixa. A capa abre pela lombada, os recortes se erguem e a câmera aproxima. No piloto de 6 s, o frame mestre aprovado dos Beatles usa quatro recortes calibrados. Com outras artes, o conjunto sobe como um único painel impresso.
 - **Virada de Cenário** ocupa de 1 a 3 s em um ponto intermediário. Posicione a janela ao redor de um corte entre planos. A cortina sanfonada fecha no ataque musical escolhido e abre sobre o plano que já está montado do outro lado da janela.
 
-Os dois blocos podem coexistir em intervalos separados. A batida manual é medida a partir do início de cada bloco. **Refazer clone** compõe os efeitos em uma única codificação de vídeo e mantém a faixa de áudio da montagem.
+Os dois blocos podem coexistir em intervalos separados. A batida manual é medida a partir do início de cada bloco. **Refazer clone** compõe os efeitos em uma única codificação de vídeo e mantém a faixa de áudio da montagem. A capa e a cortina usam curvas de dobra com início e fim suaves, com amostras em 24 fps no compositor. Em **Capa de Disco Pop-up**, selecione **Arte do encarte 9:16** para abrir uma imagem opcional no interior do disco antes de revelar a performance.
 
 ![Quadros do teste da capa e da virada dos Beatles](beatles-capa-e-virada.jpg)
+
+## Exemplo Beatles — capa, Liverpool, Londres e Abbey Road
+
+As quatro artes aprovadas estão em `beatles-abbey-art/`. A demonstração usa a lombada como pivô, ergue Liverpool antes de Londres, abre a Abbey Road como encarte e faz as faixas de pedestres virarem a passagem para o palco. O exemplo tem recortes calibrados para essa cena. O encarte da timeline funciona também com outras artes verticais.
+
+Para reproduzir a demonstração em 1080 × 1920, execute da raiz com OpenCV, NumPy e FFmpeg. Use um caminho de saída novo:
+
+```powershell
+python docs/examples/mundo-de-papel/render_beatles_abbey.py --separar-voz --output .tools/beatles-abbey.mp4
+```
+
+A opção `--separar-voz` usa o separador local e Rhubarb. Para usar uma voz já separada, informe `--voz` com o stem de 18 s alinhado ao trecho. Sem essas opções, o movimento labial usa energia musical. O render usa a amostra existente da galeria e aplica o som de papel como camada separada.
 
 ## Versão com seis mãos articuladas
 

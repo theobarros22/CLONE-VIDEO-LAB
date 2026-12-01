@@ -22,6 +22,11 @@ Sempre que transformar fotos/pessoas/cenas reais em animação de papel recortad
    - **Pé Batendo (Pino no Calcanhar):** Ponta da bota levanta no contratempo e bate `0°` seco no chão em cima do bumbo (`FFT 45–165 Hz`);
    - **Atuação Viva (*DozenTwelve/Papermorph*, MIT):** Visemas fonéticos Rhubarb (`mouths.py` / `paper.js` c/ linguinha rosa em `C`/`D`), olhos dos ouvintes seguindo quem canta solo (`eye-look`), piscadas escalonadas de 2 quadros, `jit(f, k)` determinístico de `0.35px` e flicker analógico de exposição.
 
+## Continuidade e qualidade de movimento
+- Em capas pop-up e viradas, mantenha um objeto em comum entre os planos. Fixe a dobradiça ou o ponto de contato e use entrada e saída suaves nas dobras e nos deslocamentos de câmera.
+- Mantenha os rigs de atuação em 12 poses/s. Câmera, dobradiças e dobras têm amostras intermediárias em projetos de 24 fps. As transições acompanham o relógio da música e os reenquadramentos preservam a área da placa.
+- Antes de promover uma evolução, compare com a referência aprovada no mesmo trecho. Verifique formato, decodificação, continuidade nas emendas, posição da batida, áudio e enquadramento dos músicos. Preserve a versão aprovada para comparação. A referência de capa, cidades e passagem pela faixa está em `docs/examples/mundo-de-papel/beatles-abbey-art/`.
+
 ## 3. Segurança, Privacidade e Preservação
 - Nunca expor caminhos locais de máquina de usuário, chaves de API, `.env` ou bancos `.db` em commits do repositório público.
 - Nunca apagar vídeos ou arquivos originais do usuário (arquivar versões antigas em subpastas ignoradas pelo Git).

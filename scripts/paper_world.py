@@ -65,6 +65,12 @@ def validate_opening(t0, t1, param, edl):
         not isinstance(art, str) or not 0 < len(art) <= 512 or Path(art).suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}
     ):
         raise ValueError("Escolha uma imagem de Frame Mestre aprovada.")
+    insert = param.get("encarte")
+    if variant == "capa_disco" and insert is not None and (
+        not isinstance(insert, str) or not 0 < len(insert) <= 512
+        or Path(insert).suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}
+    ):
+        raise ValueError("Escolha uma imagem de encarte do Media Pool.")
     if variant == "aba":
         if not isinstance(hands, list) or not 1 <= len(hands) <= 16:
             raise ValueError("Marque de 1 a 16 mãos no Frame Mestre.")
@@ -242,10 +248,10 @@ def render(output, cut_frame, table_path, hand_path, art_path, final_art_path,
     encode_frames(output, cut_frame, lambda n: render_frame(n, cut_frame, table, hand, art, final_art, grip, pull_frame))
 
 
-def encode_frames(output, frame_count, render_one):
+def encode_frames(output, frame_count, render_one, *, fps=FPS):
     command = [
         "ffmpeg", "-v", "error", "-nostdin", "-n", "-f", "rawvideo", "-pix_fmt", "bgr24",
-        "-video_size", f"{WIDTH}x{HEIGHT}", "-framerate", str(FPS), "-i", "-",
+        "-video_size", f"{WIDTH}x{HEIGHT}", "-framerate", str(fps), "-i", "-",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", str(output),
     ]
@@ -271,7 +277,7 @@ def preview_frame(video, time):
     return image
 
 
-def render_effect(video, intro, art, cue, start, end, frames):
+def render_effect(video, intro, art, cue, start, end, frames, insert=None):
     param = cue["param"]
     variant = param.get("variante", "aba")
     pull = select_pull(video, frames, param.get("batida"), start=start, variant=variant)
@@ -288,14 +294,21 @@ def render_effect(video, intro, art, cue, start, end, frames):
                 raise ValueError("A capa exige um Frame Mestre vertical 9:16.")
             reference = HERE.parent.parent / "gallery" / "07_frame_mestre_vertical_9x16_beatles.jpg"
             calibrated = reference.is_file() and np.array_equal(master, read_image(reference))
+            extra = None
+            if insert is not None:
+                extra = read_image(insert)
+                if abs(extra.shape[1] / extra.shape[0] - 9 / 16) > .012:
+                    raise ValueError("O encarte precisa estar no formato vertical 9:16.")
+                extra = cv2.resize(extra, SIZE)
             render_one = cover_scene(cv2.resize(master, SIZE), cv2.resize(read_image(HERE / "mesa.png"), SIZE),
                                      param["banda"], param["faixa"], pull, frames, calibrated,
-                                     preview_frame(video, end))
-        encode_frames(intro, frames, render_one)
+                                     preview_frame(video, end), extra)
+        # Camera and folds get intermediate frames. Musical cues still use 12 poses/s.
+        encode_frames(intro, frames * 2, lambda n: render_one(n / 2), fps=FPS * 2)
     return start + pull / FPS
 
 
-def apply_paper_effects(video, temporary, effects, edl):
+def apply_paper_effects(video, temporary, effects, edl, *, inserts=None):
     if not effects:
         return []
     probe = json.loads(subprocess.run(
@@ -319,7 +332,8 @@ def apply_paper_effects(video, temporary, effects, edl):
             raise ValueError("O efeito precisa terminar antes do fim do vídeo renderizado.")
         intro = temporary / f"mundo-{index}.mp4"
         frames = opening_frames(cue["t1"] - cue["t0"], fps)
-        beats.append(render_effect(video, intro, art, cue, start, end, frames))
+        insert = (inserts or {}).get(cue.get("id"))
+        beats.append(render_effect(video, intro, art, cue, start, end, frames, insert))
         inputs.extend(["-i", str(intro)])
         filters.extend([
             f"[{index}:v]scale={width}:{height},setsar=1,tpad=stop=1:stop_mode=clone,"

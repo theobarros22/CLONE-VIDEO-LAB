@@ -1016,6 +1016,8 @@
         <input id="paper-world-band" maxlength="60" class="bg-[#0b1119] text-white">
         <label for="paper-world-song">Nome da faixa</label>
         <input id="paper-world-song" maxlength="80" class="bg-[#0b1119] text-white">
+        <label for="paper-world-insert">Arte do encarte 9:16 (opcional)</label>
+        <select id="paper-world-insert" class="bg-[#0b1119] text-white"></select>
       </div>
       <div id="paper-world-start-fields" hidden>
         <label for="paper-world-start">Início na timeline em segundos</label>
@@ -2342,16 +2344,23 @@
         if (!app.edlState) { el('status-text').textContent = 'CARREGUE UMA TIMELINE'; return; }
         paperWorldEditing = cue;
         const select = el('paper-world-art');
+        const insert = el('paper-world-insert');
         select.replaceChildren(new Option('Selecione uma imagem', ''));
+        insert.replaceChildren(new Option('Sem encarte', ''));
         for (const item of app.data.media) {
           if (['photo', 'cast_locked'].includes(item.category) && /\.(png|jpe?g|webp)$/i.test(item.rel)) {
             select.appendChild(new Option(item.name, item.rel));
+            insert.appendChild(new Option(item.name, item.rel));
           }
         }
         if (cue?.param.arte && !Array.from(select.options).some(option => option.value === cue.param.arte)) {
           select.appendChild(new Option(cue.param.arte, cue.param.arte));
         }
         select.value = cue?.param.arte || el('wb-photo').value;
+        if (cue?.param.encarte && !Array.from(insert.options).some(option => option.value === cue.param.encarte)) {
+          insert.appendChild(new Option(cue.param.encarte, cue.param.encarte));
+        }
+        insert.value = cue?.param.encarte || '';
         if (!select.value) select.selectedIndex = 0;
         const fps = app.edlState.fps || 24;
         const variant = cue?.param.variante || (cue ? 'aba' : paperWorldCues().some(item => item.t0 === 0) ? 'virada' : 'aba');
@@ -2464,6 +2473,7 @@
         if (variante === 'capa_disco') {
           param.banda = el('paper-world-band').value.trim();
           param.faixa = el('paper-world-song').value.trim();
+          param.encarte = el('paper-world-insert').value || null;
         }
         const fps = app.edlState.fps || 24;
         const t0 = variante === 'virada' ? Math.round(Number(el('paper-world-start').value) * fps) : 0;

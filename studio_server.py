@@ -1181,15 +1181,21 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
         motor_name = spec.get("motor") or "papercraft_cdp"
         validate_paper_engine(motor_name)
         validate_targeted_motion(motor_name, spec.get("timeline"))
-        effects = []
+        effects, inserts = [], {}
+        art_roots = ((WS_ROOT / "assets").resolve(), PAPERCRAFT_LIB.resolve())
         for effect in sorted(paper_effects(spec.get("timeline")), key=lambda cue: cue["t0"]):
             validate_paper_slot(effect["t0"], effect["t1"], effect["param"], spec["timeline"], effect["id"])
             art = None
             if effect["param"].get("variante") != "virada":
                 art = resolve_media_rel(effect["param"]["arte"])
-                art_roots = ((WS_ROOT / "assets").resolve(), PAPERCRAFT_LIB.resolve())
                 if art is None or not any(art.is_relative_to(root) for root in art_roots):
                     raise ValueError("Selecione um Frame Mestre disponível no Media Pool ou na biblioteca Papercraft.")
+            insert_rel = effect["param"].get("encarte")
+            if effect["param"].get("variante") == "capa_disco" and insert_rel:
+                insert = resolve_media_rel(insert_rel)
+                if insert is None or not any(insert.is_relative_to(root) for root in art_roots):
+                    raise ValueError("O encarte precisa estar disponível no Media Pool ou na biblioteca Papercraft.")
+                inserts[effect["id"]] = insert
             effects.append((effect, art))
         src_video_rel = spec.get("source_video_rel") or ""
         bp_id = spec.get("blueprint") or ""
@@ -1366,7 +1372,7 @@ def _worker_render_item(job_id: int, spec: dict) -> None:
 
         if effects:
             update_job(job_id, progress=73, detail="Sincronizando efeito de papel com a música...")
-            apply_paper_effects(out_mp4, Path(render_dir.name), effects, spec["timeline"])
+            apply_paper_effects(out_mp4, Path(render_dir.name), effects, spec["timeline"], inserts=inserts)
 
         if wm_text and wm_pos != "off":
             update_job(job_id, progress=76, detail=f"Aplicando marca d'água '{wm_text}' ({wm_pos})...")

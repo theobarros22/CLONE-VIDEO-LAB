@@ -12,6 +12,7 @@ from studio_server import _fallback_aplicar, _fallback_desfazer
 from paper_world import apply_opening, apply_paper_effects, opening_frames, paper_effects, timeline_opening, validate_opening
 from paper_world_flap import PaperFlap
 from paper_scenes import group_layers
+from paper_motion import fold_progress
 
 
 class PaperWorldTest(unittest.TestCase):
@@ -19,6 +20,14 @@ class PaperWorldTest(unittest.TestCase):
     hands = [[a / 767, b / 1375, c / 767, d / 1375] for a, b, c, d in [
         (78, 803, 62, 789), (270, 897, 285, 907), (355, 690, 375, 694), (549, 850, 570, 858),
     ]]
+
+    def test_fold_has_half_frame_motion_and_settles_at_both_ends(self):
+        self.assertEqual(fold_progress(-1, 0, 12), 0)
+        self.assertEqual(fold_progress(14, 0, 12), 1)
+        self.assertAlmostEqual(fold_progress(6, 0, 12), .5)
+        self.assertLess(fold_progress(.5, 0, 12), .001)
+        self.assertLess(fold_progress(5.5, 0, 12), fold_progress(6, 0, 12))
+        self.assertGreater(fold_progress(11.5, 0, 12), .999)
 
     def test_opening_is_a_single_undoable_timeline_item(self):
         edl = {"fps": 24, "duracao_quadros": 260, "trilhas": [], "historico": []}
@@ -62,8 +71,9 @@ class PaperWorldTest(unittest.TestCase):
     def test_two_effects_render_to_one_file_with_identical_audio(self):
         source = self.master.with_name("10_beatles_9x16_marionete_amostra_40s.mp4")
         edl = {"fps": 24, "duracao_quadros": 360}
-        cover = {"t0": 0, "t1": 144, "param": {"variante": "capa_disco",
-                 "arte": "assets/beatles.jpg", "banda": "The Beatles", "faixa": "Don't Let Me Down"}}
+        cover = {"id": "capa", "t0": 0, "t1": 144, "param": {"variante": "capa_disco",
+                 "arte": "assets/beatles.jpg", "encarte": "assets/abbey.png",
+                 "banda": "The Beatles", "faixa": "Don't Let Me Down"}}
         turn = {"t0": 246, "t1": 282, "param": {"variante": "virada"}}
         layers = group_layers(cv2.imread(str(self.master)), calibrated=True)
         self.assertEqual(len(layers), 4)
@@ -80,9 +90,12 @@ class PaperWorldTest(unittest.TestCase):
                 return subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0",
                                                 "-c:a", "pcm_s16le", "-f", "hash", "-"])
             expected = probe(video), audio_hash(video)
-            beats = apply_paper_effects(video, temp, [(cover, self.master), (turn, None)], edl)
+            insert = self.master.parents[2] / "docs/examples/mundo-de-papel/beatles-abbey-art/04-abbey-road.png"
+            beats = apply_paper_effects(video, temp, [(cover, self.master), (turn, None)], edl,
+                                       inserts={"capa": insert})
             self.assertEqual(beats, [52 / 12, 10.25 + 13 / 12])
             self.assertEqual((probe(video), audio_hash(video)), expected)
+            self.assertEqual(probe(temp / "mundo-1.mp4"), "144")
             subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(video), "-f", "null", "-"], check=True)
 
     def test_exporting_edl_preserves_saved_opening_without_external_engine(self):
