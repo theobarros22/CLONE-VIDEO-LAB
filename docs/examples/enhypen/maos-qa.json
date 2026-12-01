@@ -1,0 +1,194 @@
+[
+  {
+    "name": "01_a",
+    "discarded_pixels": 0,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 2808,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      2,
+      13,
+      69,
+      81
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "01_b",
+    "discarded_pixels": 13,
+    "edge_pixels": 4,
+    "components": 1,
+    "visible_pixels": 2466,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      0,
+      2,
+      67,
+      68
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "02_a",
+    "discarded_pixels": 44,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 3105,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      11,
+      11,
+      81,
+      87
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "02_b",
+    "discarded_pixels": 0,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 2791,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      14,
+      8,
+      77,
+      61
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "03_a",
+    "discarded_pixels": 0,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 2678,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      6,
+      9,
+      77,
+      62
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "03_b",
+    "discarded_pixels": 0,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 2207,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      15,
+      3,
+      75,
+      60
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "04_a",
+    "discarded_pixels": 0,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 2341,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      6,
+      5,
+      62,
+      74
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "04_b",
+    "discarded_pixels": 7,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 2905,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      13,
+      5,
+      73,
+      70
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "05_a",
+    "discarded_pixels": 39,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 2340,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      14,
+      13,
+      89,
+      54
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "05_b",
+    "discarded_pixels": 0,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 2266,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      4,
+      10,
+      84,
+      50
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "06_a",
+    "discarded_pixels": 6,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 4631,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      15,
+      20,
+      99,
+      96
+    ],
+    "alpha_threshold": 16
+  },
+  {
+    "name": "06_b",
+    "discarded_pixels": 68,
+    "edge_pixels": 0,
+    "components": 1,
+    "visible_pixels": 3045,
+    "detached_pixels": 0,
+    "detached_ratio": 0.0,
+    "largest_bbox": [
+      14,
+      7,
+      82,
+      79
+    ],
+    "alpha_threshold": 16
+  }
+]
