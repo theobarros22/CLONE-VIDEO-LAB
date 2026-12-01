@@ -7,6 +7,15 @@
 [![Stop-Motion](https://img.shields.io/badge/Cadência-12fps%20em%2024fps-dc2626?style=flat-square)](docs/PADRAO_OURO_BANDA_DE_PAPEL.md)
 [![Audio QA](https://img.shields.io/badge/Broadcast%20QA--14.0%20LUFS%20%7C%20True--Peak-f59e0b?style=flat-square)](studio_server.py)
 
+<details>
+<summary>Ver exemplo visual da abertura pop-up</summary>
+
+![Cinco quadros dos Beatles em Banda de Papel, da capa fechada até a chegada ao palco](docs/examples/mundo-de-papel/transicao-capa-palco.jpg)
+
+O exemplo mostra a capa abrindo pela lombada, a aproximação pelo encarte e o reenfoque que leva ao palco. O código da transição está na [branch da timeline Banda de Papel](https://github.com/theobarros22/CLONE-VIDEO-LAB/tree/codex/timeline-banda-papel/docs/examples/mundo-de-papel).
+
+</details>
+
 <div align="center">
   <table>
     <tr>
