@@ -20,7 +20,9 @@ cv2.fillConvexPoly(stage, np.array([(561,1393),(593,1400),(591,1406),(562,1400)]
 cover_alpha = np.zeros(original.shape[:2], np.uint8)
 cv2.fillPoly(cover_alpha, [np.array([(520,1350),(615,1350),(602,1401),(582,1400),(550,1390),(530,1378)], np.int32)], 255)
 cover = np.dstack((original, cover_alpha))
+lifted_cover = cover.copy()
+cv2.line(lifted_cover, (591, 1403), (603, 1407), (39, 38, 41, 255), 3, cv2.LINE_AA)
 for angle in (0, 4, -4):
-    frame = composite_part(stage, part, (527,1437), angle, cover=cover)
+    frame = composite_part(stage, part, (527,1437), angle, cover=lifted_cover if angle < -1 else cover)
     cv2.imwrite(str(p / f'prova-pe-chapa-{angle}.png'), cv2.resize(frame[1350:1500,490:680], (760,600)))
 cv2.imwrite(str(p / 'prova-pe-chapa-mascara.png'), mask[1350:1500,490:680])

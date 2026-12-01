@@ -8,6 +8,7 @@ Este diretório guarda a evolução de um teste com um frame mestre aprovado, ci
 - `placa-titulo.png` e `criar_placa.py`: placa com o título da música e o nome da banda e seu gerador.
 - `prova-pe-articulado.mp4`: prova de cinco segundos de rotação de um sapato; o restante do corpo está estático.
 - `prova-pe-junta-v2.mp4`: novo ensaio de cinco segundos com uma camada fixa sobre a junção e movimento baseado em batidas estimadas. Uma linha clara ainda aparece em uma posição extrema; o teste não foi integrado ao clipe completo.
+- `prova-pe-junta-v3.mp4`: correção experimental da junção de um pé para movimento limitado entre -4 e 0 graus. `junta-cinco-angulos.png` e `inspecao-60-quadros.jpg` registram a inspeção do recorte e dos 60 quadros do ensaio. As marcas brancas observadas antes não ficaram aparentes nessa inspeção; isso não valida outras amplitudes, personagens ou o clipe completo.
 - `chapa-pe-gerada.png`, `chapa-sem-sapatos.png`, `rig-pe-louro.png` e `parte-*.png`: chapas e recortes experimentais. Algumas máscaras ainda produzem resíduos ou emendas, e personagens ao fundo têm membros encobertos.
 - `rig.json`, `rig-pose-4.json` e `olhos-calibrados.json`: posições faciais calibradas para estas imagens. Não representam articulações completas dos seis integrantes.
 - `visemas-completos.json`: marcações estimadas da voz agregada; não identificam qual integrante canta e não foram validadas foneticamente.
