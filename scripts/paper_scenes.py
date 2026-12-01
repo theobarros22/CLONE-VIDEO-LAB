@@ -81,6 +81,8 @@ def cover_scene(art, table, band, song, beat, count, calibrated, destination, in
     board = stock(720, 720, (190, 210, 222))
     backing = stock(720, 720, (113, 140, 123))
     layers = group_layers(art, calibrated)
+    arrival_start = min(beat, count * .72)
+    arrival_end = count - 3
     if cover_texture is not None and insert is not None:
         board = stock(720, 720, (157, 183, 209))
         backing = stock(720, 720, (61, 49, 41))
@@ -90,7 +92,7 @@ def cover_scene(art, table, band, song, beat, count, calibrated, destination, in
 
     def frame(n):
         # Hold the actual entrance frame briefly for a clean match into performance.
-        if n >= count - 3:
+        if n >= arrival_end:
             return destination
         result = table.copy()
         opening_start = max(3, beat * .12)
@@ -128,36 +130,53 @@ def cover_scene(art, table, band, song, beat, count, calibrated, destination, in
             paper_panel(result, backing, support)
             quad = [project(x-width/2, d-y, z), project(x+width/2, d-y, z), foot[1], foot[0]]
             paper_panel(result, layer, quad)
-        if insert is not None and n > beat - 1:
-            result = cover_insert(result, insert, destination, (n - beat + 1) / (count - 3 - beat + 1))
+        if n > arrival_start:
+            progress = (n - arrival_start) / (arrival_end - arrival_start)
+            result = cover_entrance(result, destination, progress, insert=insert)
         return result
 
     return frame
 
 
-def cover_insert(book, insert, destination, progress):
-    """Open an illustrated inner page, then reveal the performance along its folds."""
+def cover_entrance(book, destination, progress, *, insert=None):
+    """Approach the page, enter the scene and settle on the first stage frame."""
+    if progress <= 0:
+        return book
+    if progress >= 1:
+        return destination
     full = np.float32([(0, 0), (WIDTH - 1, 0), (WIDTH - 1, HEIGHT - 1), (0, HEIGHT - 1)])
-    if progress < .63:
+    page_end = .56 if insert is not None else 1
+    if progress < page_end:
         out = book.copy()
         flat = np.float32([(294, 1220), (810, 1190), (926, 1512), (186, 1540)])
-        p = fold_progress(progress, 0, .57)
+        phase = progress / page_end
+        p = fold_progress(phase, 0, 1)
         quad = flat * (1 - p) + full * p
-        reveal = fold_progress(progress, 0, .28)
+        reveal = fold_progress(phase, 0, .38)
         quad[0] = quad[3] + (quad[0] - quad[3]) * reveal
         quad[1] = quad[2] + (quad[1] - quad[2]) * reveal
         if reveal > .015:
             shadow(out, quad, 23)
-            paper_panel(out, insert, quad)
+            paper_panel(out, destination if insert is None else insert, quad)
         return out
-    out = destination.copy()
-    for i in range(4):
-        p = fold_progress(progress, .63 + i * .035, 1)
-        left, right = round(WIDTH * i / 4), round(WIDTH * (i + 1) / 4) - 1
-        top = round((HEIGHT - 1) * p)
-        if top < HEIGHT - 2:
-            quad = [(left, top), (right, top), (right, HEIGHT - 1), (left, HEIGHT - 1)]
-            paper_panel(out, insert[top:, left:right + 1], quad, 1 - .09 * math.sin(math.pi * p))
+
+    # Keep moving into a full-screen insert. Swap artwork at the softest point
+    # of the focus pull so unrelated characters never stay sharp at once.
+    blend = fold_progress(progress, .70, .80)
+    focus = fold_progress(progress, .62, .73) * (1 - fold_progress(progress, .77, .94))
+    if blend >= 1 and focus <= .02:
+        return destination
+    if blend < 1:
+        zoom = 1 + .14 * fold_progress(progress, page_end, .81)
+        matrix = cv2.getRotationMatrix2D((WIDTH * .50, HEIGHT * .60), 0, zoom)
+        approach = cv2.warpAffine(insert, matrix, (WIDTH, HEIGHT), borderMode=cv2.BORDER_REPLICATE)
+        out = cv2.addWeighted(approach, 1 - blend, destination, blend, 0)
+    else:
+        out = destination
+    if focus > .02:
+        soft = cv2.resize(out, (WIDTH // 2, HEIGHT // 2), interpolation=cv2.INTER_AREA)
+        soft = cv2.GaussianBlur(soft, (0, 0), 13 * focus)
+        out = cv2.resize(soft, (WIDTH, HEIGHT), interpolation=cv2.INTER_LINEAR)
     return out
 
 

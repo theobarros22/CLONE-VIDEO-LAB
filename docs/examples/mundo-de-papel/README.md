@@ -13,10 +13,10 @@ O recorte automático usa a cor da palma e a região em volta dos dois pontos. P
 
 ## Capa de Disco Pop-up e Virada de Cenário
 
-- **Capa de Disco Pop-up** ocupa o começo da timeline. Selecione o frame mestre e preencha banda e faixa. A capa abre pela lombada, os recortes se erguem e a câmera aproxima. No piloto de 6 s, o frame mestre aprovado dos Beatles usa quatro recortes calibrados. Com outras artes, o conjunto sobe como um único painel impresso.
+- **Capa de Disco Pop-up** ocupa o começo da timeline. Selecione o frame mestre e preencha banda e faixa. A capa abre pela lombada, os recortes se erguem e a câmera entra pelo miolo até o primeiro quadro da performance. No piloto de 6 s, o frame mestre aprovado dos Beatles usa quatro recortes calibrados. Com outras artes, o conjunto sobe como um único painel impresso.
 - **Virada de Cenário** ocupa de 1 a 3 s em um ponto intermediário. Posicione a janela ao redor de um corte entre planos. A cortina sanfonada fecha no ataque musical escolhido e abre sobre o plano que já está montado do outro lado da janela.
 
-Os dois blocos podem coexistir em intervalos separados. A batida manual é medida a partir do início de cada bloco. **Refazer clone** compõe os efeitos em uma única codificação de vídeo e mantém a faixa de áudio da montagem. A capa e a cortina usam curvas de dobra com início e fim suaves, com amostras em 24 fps no compositor. Em **Capa de Disco Pop-up**, selecione **Arte do encarte 9:16** para abrir uma imagem opcional no interior do disco antes de revelar a performance.
+Os dois blocos podem coexistir em intervalos separados. A batida manual é medida a partir do início de cada bloco. **Refazer clone** compõe os efeitos em uma única codificação de vídeo e mantém a faixa de áudio da montagem. A capa e a cortina usam curvas de dobra com início e fim suaves, com amostras em 24 fps no compositor. A entrada direta no palco é o padrão da **Capa de Disco Pop-up**, também na produção por nome da banda. Com **Arte do encarte 9:16**, a câmera aproxima essa arte e reenfoca brevemente para chegar à performance. A saída do efeito usa o mesmo quadro em que o vídeo já montado retoma a reprodução.
 
 ![Quadros do teste da capa e da virada dos Beatles](beatles-capa-e-virada.jpg)
 

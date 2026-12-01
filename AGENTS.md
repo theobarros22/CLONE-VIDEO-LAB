@@ -28,6 +28,7 @@ Sempre que transformar fotos/pessoas/cenas reais em animação de papel recortad
 
 ## Continuidade e qualidade de movimento
 - Em capas pop-up e viradas, mantenha um objeto em comum entre os planos. Fixe a dobradiça ou o ponto de contato e use entrada e saída suaves nas dobras e nos deslocamentos de câmera.
+- Na passagem padrão da capa para o palco, aproxime a câmera pelo miolo e termine no primeiro quadro real da performance. Quando a arte do encarte for diferente do palco, concentre a troca durante um breve reenfoque. A entrada funciona em uma única passagem, sem exigir uma virada adicional ou deslocar o áudio.
 - Mantenha os rigs de atuação em 12 poses/s. Câmera, dobradiças e dobras têm amostras intermediárias em projetos de 24 fps. As transições acompanham o relógio da música e os reenquadramentos preservam a área da placa.
 - Antes de promover uma evolução, compare com a referência aprovada no mesmo trecho. Verifique formato, decodificação, continuidade nas emendas, posição da batida, áudio e enquadramento dos músicos. Preserve a versão aprovada para comparação. A referência de capa, cidades e passagem pela faixa está em `docs/examples/mundo-de-papel/beatles-abbey-art/`.
 

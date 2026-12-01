@@ -132,13 +132,32 @@ def render_clip(directory, duration, credits, artist, track, *, supplied_voice=N
     master = read_image(directory / "frame.png")
     rig = json.loads((directory / "rig.json").read_text(encoding="utf-8"))
     neutral = prepare_mouths(master, rig)
+    active = None
+    art = None
+
+    def performance_at(frame):
+        nonlocal active, art
+        pose = frame // 2
+        phase = tuple(shapes[max(0, pose-i % 2)] for i in range(len(rig["characters"])))
+        if phase != active:
+            active = phase
+            cues = [{"id": actor["id"], "shape": shape, "start": 0, "end": 1}
+                    for actor, shape in zip(rig["characters"], phase)]
+            art = render_mouths(neutral, rig, cues, 0)
+        accent = max(attacks.get(frame-i, 0) * (1-i/9) for i in range(9))
+        if not accent:
+            return art
+        scale = 1 + accent*.014
+        return cv2.warpAffine(art, cv2.getRotationMatrix2D((540, 860), 0, scale), SIZE)
+
     insert = directory / "scene.png"
     intro_path = directory / "intro.png"
     intro = read_image(intro_path) if intro_path.is_file() else None
     intro_frames = min(round(duration * .15 * FPS), round(2.1 * FPS)) if intro is not None else 0
     opening_frames = min(round(duration * .42 * FPS), 5 * FPS)
+    landing = intro_frames + opening_frames
     opening = None
-    if opening_frames >= 32:
+    if opening_frames >= 32 and landing < frames:
         cue = select_pull(audio, round(opening_frames/2), start=intro_frames / FPS, variant="capa_disco") * 2
         table = cv2.resize(read_image(ASSETS / "mesa.png"), SIZE, interpolation=cv2.INTER_CUBIC)
         booklet = read_image(insert) if insert.read_bytes() != (directory / "frame.png").read_bytes() else None
@@ -148,7 +167,7 @@ def render_clip(directory, duration, credits, artist, track, *, supplied_voice=N
             cover = intro[y1:y2, x1:x2]
             if booklet is not None:
                 table = cv2.resize(booklet[:350], SIZE, interpolation=cv2.INTER_CUBIC)
-        opening = cover_scene(master, table, artist[:60], track[:80], cue, opening_frames, False, master,
+        opening = cover_scene(master, table, artist[:60], track[:80], cue, opening_frames, False, performance_at(landing),
                               booklet, cover_texture=cover)
     partial = directory / "rendering.mp4"
     command = [
@@ -160,25 +179,14 @@ def render_clip(directory, duration, credits, artist, track, *, supplied_voice=N
     ]
     with subprocess.Popen(command, stdin=subprocess.PIPE) as encoder:
         try:
-            active = None
             for frame in range(frames):
                 if frame < intro_frames:
                     zoom = 1 + .075 * fold_progress(frame, 3, intro_frames)
                     image = cv2.warpAffine(intro, cv2.getRotationMatrix2D((520, 1280), 0, zoom), SIZE)
-                elif opening and frame < intro_frames + opening_frames:
+                elif opening and frame < landing:
                     image = opening(frame - intro_frames)
                 else:
-                    pose = frame // 2
-                    phase = tuple(shapes[max(0, pose-i % 2)] for i in range(len(rig["characters"])))
-                    if phase != active:
-                        active = phase
-                        cues = [{"id": actor["id"], "shape": shape, "start": 0, "end": 1}
-                                for actor, shape in zip(rig["characters"], phase)]
-                        art = render_mouths(neutral, rig, cues, 0)
-                    accent = max(attacks.get(frame-i, 0) * (1-i/9) for i in range(9))
-                    scale = 1 + accent*.014
-                    anchor = (540, 860)
-                    image = cv2.warpAffine(art, cv2.getRotationMatrix2D(anchor, 0, scale), SIZE) if accent else art
+                    image = performance_at(frame)
                 encoder.stdin.write(image.tobytes())
         finally:
             encoder.stdin.close()

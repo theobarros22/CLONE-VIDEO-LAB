@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import cv2
+import numpy as np
 
 import studio_server as studio
 from studio_server import _fallback_aplicar, _fallback_desfazer
@@ -28,6 +29,29 @@ class PaperWorldTest(unittest.TestCase):
         self.assertLess(fold_progress(.5, 0, 12), .001)
         self.assertLess(fold_progress(5.5, 0, 12), fold_progress(6, 0, 12))
         self.assertGreater(fold_progress(11.5, 0, 12), .999)
+
+    def test_cover_entrance_grows_the_stage_when_there_is_no_insert(self):
+        from paper_scenes import cover_entrance
+
+        book = np.full((1920, 1080, 3), (25, 45, 60), dtype=np.uint8)
+        stage = np.full_like(book, (160, 110, 40))
+        self.assertTrue(np.array_equal(cover_entrance(book, stage, 0), book))
+        mid = cover_entrance(book, stage, .55)
+        self.assertTrue(np.array_equal(mid[0, 0], book[0, 0]))
+        self.assertTrue(np.array_equal(mid[1000, 540], stage[1000, 540]))
+        self.assertTrue(np.array_equal(cover_entrance(book, stage, 1), stage))
+
+    def test_cover_entrance_refocuses_from_insert_without_a_strip_wipe(self):
+        from paper_scenes import cover_entrance
+
+        book = np.full((1920, 1080, 3), (25, 45, 60), dtype=np.uint8)
+        insert = np.full_like(book, (30, 160, 70))
+        stage = np.full_like(book, (160, 110, 40))
+        mid = cover_entrance(book, stage, .75, insert=insert)
+        self.assertGreater(int(mid[900, 20, 0]), int(insert[900, 20, 0]))
+        self.assertLess(int(mid[900, 20, 0]), int(stage[900, 20, 0]))
+        self.assertLess(float(mid[::32, ::32].std(axis=(0, 1)).max()), 1)
+        self.assertTrue(np.array_equal(cover_entrance(book, stage, 1, insert=insert), stage))
 
     def test_opening_is_a_single_undoable_timeline_item(self):
         edl = {"fps": 24, "duracao_quadros": 260, "trilhas": [], "historico": []}
@@ -89,13 +113,19 @@ class PaperWorldTest(unittest.TestCase):
             def audio_hash(path):
                 return subprocess.check_output(["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0",
                                                 "-c:a", "pcm_s16le", "-f", "hash", "-"])
+            from paper_world import preview_frame
+
             expected = probe(video), audio_hash(video)
+            expected_stage = cv2.resize(preview_frame(video, 6), (180, 320), interpolation=cv2.INTER_AREA)
             insert = self.master.parents[2] / "docs/examples/mundo-de-papel/beatles-abbey-art/04-abbey-road.png"
             beats = apply_paper_effects(video, temp, [(cover, self.master), (turn, None)], edl,
                                        inserts={"capa": insert})
             self.assertEqual(beats, [52 / 12, 10.25 + 13 / 12])
             self.assertEqual((probe(video), audio_hash(video)), expected)
             self.assertEqual(probe(temp / "mundo-1.mp4"), "144")
+            for second in (143 / 24, 6):
+                actual = cv2.resize(preview_frame(video, second), (180, 320), interpolation=cv2.INTER_AREA)
+                self.assertLess(cv2.absdiff(actual, expected_stage).mean(), 3.5)
             subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(video), "-f", "null", "-"], check=True)
 
     def test_exporting_edl_preserves_saved_opening_without_external_engine(self):
